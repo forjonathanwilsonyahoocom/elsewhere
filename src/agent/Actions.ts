@@ -113,8 +113,18 @@ export class AgentActions implements Actions {
     if (!entity) {
       return { ok: false, applied: false, message: `Unknown entity: ${entityId}.`, reason: 'unknown-entity' };
     }
-    if (!entity.capabilities.includes('grabbable') && !entity.capabilities.includes('inspectable')) {
-      return { ok: false, applied: false, message: `${entity.name} is not interactable.`, reason: 'not-interactable' };
+    const requiredCapability =
+      action === 'inspect' ? 'inspectable' :
+      action === 'grab' ? 'grabbable' :
+      undefined;
+
+    if (!requiredCapability || !entity.capabilities.includes(requiredCapability)) {
+      return {
+        ok: false,
+        applied: false,
+        message: `${entity.name} does not support ${action}.`,
+        reason: 'not-interactable',
+      };
     }
     this.agent.setState('acting');
     // §M2 deliverable 5: interact initially records intent and emits an event

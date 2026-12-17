@@ -12,35 +12,38 @@ export interface AgentRegistry {
   agents(): AgentImpl[];
 }
 
+
 export class AgentRegistryImpl implements AgentRegistry {
-  private readonly agents = new Map<string, AgentImpl>();
+  private readonly registeredAgents = new Map<string, AgentImpl>();
 
   constructor(private readonly stream?: ExperienceStream) {}
 
   register(options: AgentOptions): AgentImpl {
     const { agent } = createAgent(options, this.stream);
-    this.agents.set(agent.id, agent);
+    this.registeredAgents.set(agent.id, agent);
     return agent;
   }
 
   get(id: string): AgentImpl | undefined {
-    return this.agents.get(id);
+    return this.registeredAgents.get(id);
   }
 
   has(id: string): boolean {
-    return this.agents.has(id);
+    return this.registeredAgents.has(id);
   }
 
   agentIds(): string[] {
-    return [...this.agents.keys()];
+    return [...this.registeredAgents.keys()];
   }
 
   remove(id: string): AgentImpl | undefined {
-    return this.agents.delete(id);
+    const agent = this.registeredAgents.get(id);
+    if (agent) this.registeredAgents.delete(id);
+    return agent;
   }
 
   agents(): AgentImpl[] {
-    return [...this.agents.values()];
+    return [...this.registeredAgents.values()];
   }
 }
 

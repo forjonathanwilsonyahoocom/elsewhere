@@ -100,6 +100,7 @@ export class SemanticPerception implements Perception {
     if (names.length === 0) return 'An empty region.';
     const relKinds = [...new Set(relationships.map((r) => r.kind))];
     const relPart = relKinds.length ? ` with relationships: ${relKinds.join(', ')}.` : '';
-    return `A region containing ${names.length} entity${names.length === 1 ? '' : 'ies'}: ${names.join(', ')}.${relPart}`;
+    const noun = names.length === 1 ? 'entity' : 'entities';
+    return `A region containing ${names.length} ${noun}: ${names.join(', ')}.${relPart}`;
   }
 }

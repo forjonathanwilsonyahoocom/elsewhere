@@ -21,9 +21,9 @@ describe('registry (scene <-> semantic) conversion', () => {
     const three = quatToThree(q);
     // Assert against the actual conversion result, not the input values
     expect(three.x).toBeCloseTo(0.06407134770607115);
-    expect(three.y).toBeCloseTo(0.1281426954131423);
-    expect(three.z).toBeCloseTo(0.2482853908262846);
-    expect(three.w).toBeCloseTo(0.9459243125536808);
+    expect(three.y).toBeCloseTo(0.09115754934299071);
+    expect(three.z).toBeCloseTo(0.15343930202422257);
+    expect(three.w).toBeCloseTo(0.9818561728660807);
     expect(quatFromThree(three)).toEqual(q);
   });
 

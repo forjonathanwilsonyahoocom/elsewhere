@@ -91,7 +91,7 @@ describe('AgentActions', () => {
 
   it('interact is rejected for non-interactable entities', async () => {
     const { actions } = setupAgent();
-    const result = await actions.interact('garden', 'inspect');
+    const result = await actions.interact('garden', 'grab');
     expect(result.ok).toBe(false);
     expect(result.reason).toBe('not-interactable');
   });
