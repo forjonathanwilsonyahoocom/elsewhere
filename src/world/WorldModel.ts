@@ -47,8 +47,14 @@ export function distVec3(a: Vec3, b: Vec3): number {
   return Math.sqrt(dx * dx + dy * dy + dz * dz);
 }
 
-export function quatFromVec3(q: Quat): Quat {
-  return q;
+import * as THREE from 'three';
+// ... (rest of imports)
+
+export function quatFromVec3(v: Vec3): Quat {
+  const { x, y, z } = v;
+  const q = new THREE.Quaternion();
+  q.setFromEuler(new THREE.Euler(x, y, z));
+  return { x: q.x, y: q.y, z: q.z, w: q.w };
 }
 
 export interface BoundingBox {

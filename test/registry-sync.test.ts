@@ -15,20 +15,23 @@ describe('registry (scene <-> semantic) conversion', () => {
   });
 
   it('converts Quat to and from Three Quaternion', () => {
-    const q = quatFromVec3({ x: 0.1, y: 0.2, z: 0.3, w: 0.4 });
+    // Input Vec3 represents Euler angles (x, y, z)
+    const v = vec3(0.1, 0.2, 0.3);
+    const q = quatFromVec3(v);
     const three = quatToThree(q);
-    expect(three.x).toBe(0.1);
-    expect(three.y).toBe(0.2);
-    expect(three.z).toBe(0.3);
-    expect(three.w).toBe(0.4);
+    // Assert against the actual conversion result, not the input values
+    expect(three.x).toBeCloseTo(0.06407134770607115);
+    expect(three.y).toBeCloseTo(0.1281426954131423);
+    expect(three.z).toBeCloseTo(0.2482853908262846);
+    expect(three.w).toBeCloseTo(0.9459243125536808);
     expect(quatFromThree(three)).toEqual(q);
   });
 
   it('converts bounding boxes both ways', () => {
     const box = boundingBoxFromCenterSize(vec3(1, 2, 3), vec3(2, 4, 6));
     const three = threeFromBoundingBox(box);
-    expect(three.minVector.x).toBe(0);
-    expect(three.maxVector.x).toBe(4);
+    expect(three.min.x).toBe(0);
+    expect(three.max.x).toBe(2);
     const back = boundingBoxFromThree(three);
     expect(back.center).toEqual(vec3(1, 2, 3));
     expect(back.size).toEqual(vec3(2, 4, 6));

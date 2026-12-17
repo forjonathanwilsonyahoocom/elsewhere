@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import * as THREE from 'three';
 import {
   BoundingBox,
   Quat,
@@ -9,7 +10,16 @@ import {
   boundingBoxFromCenterSize,
   quatFromVec3,
   vec3FromLike,
+  boundingBoxFromMinMax,
 } from './WorldModel';
+
+/**
+ * The registration bridge keeps the semantic world model's spatial
+ * representation consistent with the rendered Three.js scene. It performs the
+ * one-way conversion the plan calls for: scene <-> semantic. The semantic
+ * model remains authoritative for identity and meaning; the scene graph is
+ * authoritative for rendered geometry.
+ */
 
 /**
  * The registration bridge keeps the semantic world model's spatial
@@ -36,8 +46,8 @@ export function quatToThree(q: Quat): THREE.Quaternion {
 }
 
 export function boundingBoxFromThree(box: THREE.Box3): BoundingBox {
-  const min = vec3FromThree(box.minVector);
-  const max = vec3FromThree(box.maxVector);
+  const min = vec3FromThree(box.min);
+  const max = vec3FromThree(box.max);
   return boundingBoxFromMinMax(min, max);
 }
 
