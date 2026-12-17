@@ -47,8 +47,8 @@ export function distVec3(a: Vec3, b: Vec3): number {
   return Math.sqrt(dx * dx + dy * dy + dz * dz);
 }
 
-export function quatFromVec3(q: Quat): Vec3 {
-  return { x: q.x, y: q.y, z: q.z };
+export function quatFromVec3(q: Quat): Quat {
+  return q;
 }
 
 export interface BoundingBox {

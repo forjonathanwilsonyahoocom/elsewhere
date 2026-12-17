@@ -44,6 +44,11 @@ export function isRelationship(value: unknown): value is Relationship {
 export function relationshipKey(rel: Relationship): string {
   const a = rel.subject;
   const b = rel.object;
+  // For symmetric kinds (e.g., 'adjacentTo'), ensure order independence by sorting subjects/objects
+  if (rel.kind === 'adjacentTo') {
+    const sortedSubjects = [a, b].sort();
+    return `${rel.kind}:${sortedSubjects[0]}:${sortedSubjects[1]}`;
+  }
   return rel.kind === 'contains' || rel.kind === 'supports'
     ? `${rel.kind}:${a}->${b}`
     : `${rel.kind}:${a}:${b}`;

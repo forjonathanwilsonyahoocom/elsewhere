@@ -52,6 +52,9 @@ export function quaternionFromVec3(q: Quat): THREE.Quaternion {
   return new THREE.Quaternion(q.x, q.y, q.z, q.w);
 }
 
-export function quaternionToVec3(q: THREE.Quaternion): Quat {
-  return { x: q.x, y: q.y, z: q.z, w: q.w };
+export function boundingBoxToThree(box: BoundingBox): THREE.Box3 {
+  return new THREE.Box3(
+    vec3ToThree(box.min),
+    vec3ToThree(box.max),
+  );
 }
