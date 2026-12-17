@@ -1,0 +1,105 @@
+import { WorldModel } from '../world/WorldModel';
+import { Relationship } from '../world/Relationships';
+import { Vec3 } from '../world/WorldModel';
+import { ExperienceStream } from '../events/ExperienceStream';
+
+/**
+ * Perception is multimodal by design (§3.3). Three distinct interfaces, never
+ * collapsed into one:
+ *   - observe   -> structured environmental information about a place/region.
+ *   - inspect   -> detailed information about a single entity.
+ *   - captureView -> raw visual evidence (not pre-structured).
+ */
+
+export interface WorldObservation {
+  entities: string[]; // ids of entities in scope
+  relationships: Relationship[];
+  semanticSummary: string; // human-readable context
+}
+
+export interface EntityDescription {
+  entity: {
+    id: string;
+    name: string;
+    type: string;
+    position: Vec3;
+    rotation: { x: number; y: number; z: number; w: number };
+    bounds: {
+      min: Vec3;
+      max: Vec3;
+      center: Vec3;
+      size: Vec3;
+    };
+    properties: Record<string, unknown>;
+    capabilities: string[];
+  };
+  detailedNotes: Record<string, unknown>;
+}
+
+export interface VisualObservation {
+  format: 'image' | 'depth' | 'rgba' | 'points';
+  width: number;
+  height: number;
+  data: unknown; // implementation-defined payload
+  capturedAt: number;
+}
+
+export interface Perception {
+  observe(observerId: string): Promise<WorldObservation>;
+  inspect(entityId: string): Promise<EntityDescription>;
+  captureView(observerId: string): Promise<VisualObservation>;
+}
+
+/**
+ * Semantic perception backed by the WorldModel. This is the structured
+ * modality. It reads the semantic world model and produces scoped
+ * observations around an observer's position.
+ */
+export class SemanticPerception implements Perception {
+  constructor(
+    private readonly world: WorldModel,
+    private readonly stream?: ExperienceStream,
+  ) {}
+
+  async observe(observerId: string): Promise<WorldObservation> {
+    const position = this.world.getEntity(observerId)?.position;
+    const entities = position ? this.world.entitiesNear(position, 10) : this.world.entityIds();
+    const relationships = this.world.relationshipsFor(...entities);
+    const summary = this.summarize(entities, relationships);
+    return { entities, relationships, semanticSummary: summary };
+  }
+
+  async inspect(entityId: string): Promise<EntityDescription> {
+    const entity = this.world.getEntity(entityId);
+    if (!entity) {
+      throw new Error(`Unknown entity: ${entityId}`);
+    }
+    const notes: Record<string, unknown> = {
+      relationships: this.world.relationshipsFor(entityId).map((r) => r.kind),
+      capabilities: entity.capabilities,
+    };
+    return { entity, detailedNotes: notes };
+  }
+
+  async captureView(_observerId: string): Promise<VisualObservation> {
+    // Stub: establishes the interface for future image-based perception (§3.3,
+    // §M2). Returns a well-formed but empty visual observation.
+    return {
+      format: 'rgba',
+      width: 0,
+      height: 0,
+      data: null,
+      capturedAt: Date.now(),
+    };
+  }
+
+  private summarize(entities: string[], relationships: Relationship[]): string {
+    const names = entities
+      .map((id) => this.world.getEntity(id)?.name)
+      .filter((n): n is string => Boolean(n));
+    if (names.length === 0) return 'An empty region.';
+    const relKinds = [...new Set(relationships.map((r) => r.kind))];
+    const relPart = relKinds.length ? ` with relationships: ${relKinds.join(', ')}.` : '';
+    return `A region containing ${names.length} entity${names.length === 1 ? '' : 'ies'}: ${names.join(', ')}.${relPart}`;
+  }
+}
