@@ -24,6 +24,22 @@ resident of the world with its own identity, position, viewpoint, and state.
 The agent's control plane is a set of **tool calls** issued by an external agent
 runtime. Elsewhere never owns the agent's memory, goals, or prompts.
 
+implement the tool interface independently of its transport.
+
+Something like:
+
+```text
+External Agent Runtime
+        |
+   AgentToolCall
+        |
+   Tool Dispatcher
+        |
+   Capability Interfaces
+        |
+   Elsewhere
+```
+
 ---
 
 ## 1. Guiding principles
@@ -82,29 +98,49 @@ underlying architecture must support a full independent entity.
 Every meaningful object has a **stable identity** and an **accessible description**.
 The actual Three.js objects are implementation details behind this model.
 
+Vector3, Quaternion, and Box3 are convenient internally, but we will not expose them to the agent API
+
 ```typescript
-import { Vector3, Quaternion, Box3 } from 'three';
+
+interface Vec3 {
+  x: number;
+  y: number;
+  z: number;
+}
+
+interface Quat {
+  x: number;
+  y: number;
+  z: number;
+  w: number;
+}
+
+export interface BoundingBox {
+  min: Vec3;
+  max: Vec3;
+  center: Vec3;
+  size: Vec3;
+}
 
 export interface WorldEntity {
   id: string;
   name: string;
   type: string; // e.g. 'place', 'furniture', 'artifact', 'lighting'
 
-  position: Vector3;
-  rotation: Quaternion;
-  bounds: BoundingBox; // derived from a Box3
+  position: Vec3;
+  rotation: Quat;
+  bounds: BoundingBox; // derived from a Box3 
 
   properties: Record<string, unknown>;
   capabilities: string[]; // e.g. ['movable', 'inspectable', 'grabbable']
 }
 
-export interface BoundingBox {
-  min: Vector3;
-  max: Vector3;
-  center: Vector3;
-  size: Vector3;
-}
 ```
+The runtime will likely communicate using JSON.
+
+You don't want serialization and deserialization of Three.js objects becoming a recurring concern.
+
+Internally, convert these to native Three.js objects where necessary.
 
 **Relationships** between entities (the graph that gives the world meaning):
 
@@ -136,7 +172,6 @@ export interface WorldObservation {
 export interface EntityDescription {
   entity: WorldEntity;
   detailedNotes: Record<string, unknown>;
-  history: string[];         // relevant past events
 }
 
 export interface VisualObservation {
@@ -157,7 +192,7 @@ export interface WorldPerception {
 
 The distinction matters:
 - `observe` → structured environmental information.
-- `inspect` → detailed information about a single entity.
+- `inspect` → detailed information about a single entity as it exists in the world.
 - `captureView` → visual evidence (raw, not pre-interpreted).
 
 ### 3.4 Movement and interaction are capabilities
@@ -207,11 +242,11 @@ Event shape (see §5 schema). Events are the seam to memory.
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│  External Agent Runtime (authoritative)                       │
-│   • holds goals, memory, prompts, LLM                          │
-│   • issues tool calls                                           │
-└──────────────────────────────────┬────────────────────────────┘
-                                    │ tool calls
+│  External Agent Runtime (authoritative)                      │
+│   • holds goals, memory, prompts, LLM                        │
+│   • issues tool calls                                        │
+└──────────────────────────────────┬───────────────────────────┘
+                                   │ tool calls
 ┌──────────────────────────────────▼────────────────────────────┐
 │  Elsewhere — Agent Control Plane (tools)                       │
 │   • AgentRegistry  (identity, position, viewpoint, state)      │
@@ -220,21 +255,19 @@ Event shape (see §5 schema). Events are the seam to memory.
 │   • Actions        (moveTo / lookAt / approach / interact)     │
 │   • EventBus       (emits experiences)                         │
 └──────────────────────────────────┬────────────────────────────┘
-                                    │ subscription
+                                   │ subscription
 ┌──────────────────────────────────▼────────────────────────────┐
 │  Three.js Scene Graph (rendering only)                         │
 │   • cameras, meshes, lights, XR input                          │
 │   • does NOT hold the semantic model                           │
-└──────────────────────────────────────────────────────────────┘
+└────────────────────────────────────────────────────────────────┘
 ```
 
 Key rules:
-- The **semantic model is the single source of truth** for the agent. The scene
-  graph is a *provider* that registers entities into it.
-- The **scene graph is the single source of truth for rendering**. The semantic
-  model is a *view* over registered entities.
-- Keep a **registration bridge** that maps scene objects → `WorldEntity` and
-  events → `Relationship` updates. This is where you decide what is "meaningful."
+- The **semantic model is authoritative for entity identity, meaning, capabilities, and relationships**. It is the agent's authoritative  interface to the world.
+- The **scene graph is authoritative for rendered geometry and visual state**.
+- A synchronization bridge keeps the semantic model's spatial representation consistent with the rendered world.
+- The agent interacts with the semantic model and perception APIs, never directly with Three.js scene objects.
 
 ---
 
@@ -243,16 +276,22 @@ Key rules:
 ### 5.1 Events (the memory seam)
 
 ```typescript
-export interface ExperienceEvent {
-  id: string;              // stable, unique, monotonic
-  kind: string;            // e.g. 'agent-entered', 'agent-observed', 'agent-inspected'
-  actor: 'agent' | 'human';
-  agentId?: string;
+interface ExperienceEvent {
+  id: string; //use UUID7 time including uuids 
+  kind: string;
+
+  actorType: 'agent' | 'human' | 'environment';
+  actorId: string;
+
   targetId?: string;
-  targetName?: string;
-  place?: string;          // human-readable place name, when relevant
+
+  worldId: string;
+  sessionId?: string;
+  correlationId?: string;
+
   timestamp: number;
-  description: string;     // the one-line log line above
+
+  payload: Record<string, unknown>;
 }
 ```
 
@@ -287,42 +326,86 @@ export interface AgentToolResult {
 Add tools one at a time. The schema is stable; the tool list grows.
 
 ---
+## Milestone 1A: Agent Inhabitation
 
-## 6. First milestone (do this now)
+**Goal:** Establish that an independent agent can inhabit, perceive, and act within a Three.js world without requiring an LLM or external agent runtime.
 
-| feature | decision |
+1. Create a minimal Three.js environment.
+2. Establish the semantic world model and register a small set of entities.
+3. Instantiate an independent agent with its own identity and state.
+4. Give the agent an independent position, orientation, and viewpoint.
+5. Implement perception APIs allowing the agent to observe the environment and inspect individual entities.
+6. Implement basic agent actions: movement, orientation, and interaction intent.
+7. Emit structured experience events for agent actions and resulting world changes.
+8. Provide a tool-call interface for exercising these capabilities.
+9. Test the complete observe → act → observe cycle without an LLM.
+
+**Success criterion:** A test or simple harness can instantiate an agent, have it observe the world, move toward an entity, look at it, interact with it, and receive the resulting events and updated observations.
+
+## Milestone 1B: Human Coexistence
+
+**Goal:** Establish that a human and an independent agent can inhabit and interact with the same world.
+
+1. Add WebXR entry and a minimal human viewpoint.
+2. Allow a human to enter and navigate the environment.
+3. Support basic human interaction with world objects.
+4. Synchronize changes between the rendering layer and semantic world model.
+5. Emit structured events for relevant human actions and environmental changes.
+6. Allow the agent to observe the human and the results of human interactions.
+7. Verify that human and agent viewpoints remain independent while sharing the same world state.
+
+**Success criterion:** A human and agent can occupy the same environment, independently navigate and observe it, and see each other's actions reflected in the shared world.
+
+## Milestone 2: Connect inference-backbone
+
+**Goal:** Connect Elsewhere to an external agent runtime, using inference-backbone as the initial implementation.
+
+Elsewhere provides the world, perception, actions, and experience events. The external runtime provides the agent's reasoning, planning, goals, prompts, and memory.
+
+| Feature | Decision |
 |---|---|
-| Semantic world model | ✅ implement |
-| Independent agent identity | ✅ implement |
-| Independent viewpoint | ✅ implement |
-| Perception API | ✅ implement |
-| Action API | ✅ implement |
-| Episodic event stream | ✅ implement |
-| Incremental planning | ✅ implement (minimal: a planner hook that receives state + events) |
-| Neighborhood-based context | 🟡 design for it (observe returns scoped entities) |
-| Vision integration | 🔧 design for it, implement later (`captureView` stub) |
-| Multiple agents | 🔧 design for it (registry is id-based) |
-| LLM-owned memory log | ⛔ keep external runtime authoritative |
-| Prompt-based state management | ⛔ keep external runtime authoritative |
+| Semantic world model | ✅ Implement |
+| Independent agent identity | ✅ Implement |
+| Independent viewpoint | ✅ Implement |
+| Perception API | ✅ Implement |
+| Action API | ✅ Implement |
+| Episodic experience event stream | ✅ Implement |
+| Incremental planning | ✅ Implement minimally; provide a planner hook receiving current state and relevant events |
+| Neighborhood-based context | 🟡 Design for it; `observe` returns scoped entities and relationships |
+| Vision integration | 🔧 Design for it; initially provide a `captureView` stub |
+| Multiple agents | 🔧 Design for it; use an ID-based agent registry |
+| Agent memory | ⛔ External runtime remains authoritative |
+| Prompt and reasoning state | ⛔ External runtime remains authoritative |
 
-**Deliverables for this milestone:**
+**Deliverables:**
 
-1. Vite + Vitest + TypeScript project scaffold, running.
-2. Semantic world model + relationships, with a minimal scene of a few entities
-   (a place, a couple of artifacts, a light).
-3. Agent registry: identity, position, orientation, viewpoint, interaction state.
-4. Perception API: `observe`, `inspect`, `captureView` (captureView returns a
-   simple placeholder frame).
-5. Action API: `moveTo`, `lookAt`, `approach`, `interact` (interact is a stub that
-   records intent + emits an event).
-6. Event bus emitting the example experience lines.
-7. A tool-call surface the external runtime can call.
-8. Tests covering the seams.
-9. A minimal WebXR entry point so a human can enter the space.
+1. A working Vite + Vitest + TypeScript project scaffold.
+2. A semantic world model and relationship system, populated with a minimal environment containing a place, a few artifacts, and a light.
+3. An agent registry supporting independent identity, position, orientation, viewpoint, and interaction state.
+4. A perception API:
+   - `observe`: Return a scoped representation of the agent's surroundings.
+   - `inspect`: Return detailed semantic information about an entity.
+   - `captureView`: Provide a placeholder visual observation, establishing the interface for future image-based perception.
+5. An action API:
+   - `moveTo`
+   - `lookAt`
+   - `approach`
+   - `interact` (initially records intent and emits an event rather than manipulating objects).
+6. A structured experience event stream for agent actions, human actions, and relevant environmental changes.
+7. A transport-independent tool-call interface that an external runtime can invoke.
+8. Tests covering the interfaces and synchronization boundaries between the world model, rendering layer, perception, actions, and events.
+9. A minimal WebXR entry point for human access to the environment.
 
-**Explicitly NOT in this milestone:** real vision models, object manipulation,
-room rearrangement, creation, multi-agent coordination, persistent memory.
+**Explicitly out of scope:**
 
+- Integration with a real vision model.
+- Full object manipulation and physics-driven interaction.
+- Room rearrangement or world creation.
+- Multi-agent coordination.
+- Persistent agent memory or internally managed episodic knowledge.
+- LLM-driven planning or autonomous behavior within Elsewhere.
+
+These capabilities may be introduced in later milestones without changing the fundamental separation between the world and the external agent runtime.
 ---
 
 ## 7. Suggested directory layout
