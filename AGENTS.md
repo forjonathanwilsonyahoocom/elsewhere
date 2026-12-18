@@ -269,6 +269,57 @@ Key rules:
 - A synchronization bridge keeps the semantic model's spatial representation consistent with the rendered world.
 - The agent interacts with the semantic model and perception APIs, never directly with Three.js scene objects.
 
+## Three independent concepts
+
+1. Intelligence (Controller)
+
+The thing making decisions. Could be:
+- An LLM.
+- A human.
+- A deterministic program.
+- Another agent.
+- A hybrid system.
+
+Elsewhere doesn't need to know which.
+
+2. Agent (Inhabitant)
+
+An independently existing entity in the world.
+
+It has:
+- Identity.
+- Position and orientation.
+- Perception.
+- Capabilities.
+- State.
+- Experience history.
+
+An agent exists independently of whoever controls it.
+
+3. Session (Access relationship)
+
+A means of interacting with an agent.
+
+A controller can establish sessions with multiple agents, and multiple controllers can establish sessions with the same agent.
+
+Conceptually:
+
+```text
+       Intelligence A          Intelligence B
+        (LLM)                    (Human)
+          |                         |
+     +----+----+                    |
+     |         |                    |
+  Session 1  Session 2          Session 3
+     |         |                    |
+     v         v                    v
+   Agent A   Agent B <---------- Agent B
+     |         |                    |
+     +---------+--------------------+
+               |
+             World
+```
+
 ---
 
 ## 5. Data & tool-call schema
@@ -337,8 +388,26 @@ Add tools one at a time. The schema is stable; the tool list grows.
 5. Implement perception APIs allowing the agent to observe the environment and inspect individual entities.
 6. Implement basic agent actions: movement, orientation, and interaction intent.
 7. Emit structured experience events for agent actions and resulting world changes.
-8. Provide a tool-call interface for exercising these capabilities.
-9. Test the complete observe → act → observe cycle without an LLM.
+
+## Milestone 1A.5: Agent Connectivity
+
+Goal: Establish a generic, externally accessible interface through which independent controllers can interact with persistent agents inhabiting an Elsewhere world, without requiring a specific agent runtime, framework, or integration.
+1. Establish agent identity independently of external controllers.
+2. Introduce sessions as persistent access relationships between controllers and agents.
+3. Expose agent state and perception through a generic interface.
+4. Expose agent capabilities through a structured action interface.
+5. Support multiple agents per controller.
+6. Support multiple independent sessions referencing the same agent, with shared agent state and identifiable action provenance.
+7. Preserve experience events and action provenance across external interactions.
+8. Establish predictable behavior for concurrent actions.
+9. Demonstrate interaction using a generic HTTP/JSON client like curl, without an LLM.
+Non-goals:
+- LLM integration.
+- MCP implementation.
+- Agent orchestration.
+- Autonomous planning.
+- Controller-specific SDKs.
+- Sophisticated multi-controller arbitration
 
 **Success criterion:** A test or simple harness can instantiate an agent, have it observe the world, move toward an entity, look at it, interact with it, and receive the resulting events and updated observations.
 
