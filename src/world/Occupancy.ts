@@ -18,6 +18,7 @@ export function isOccupies(value: unknown): value is Occupies {
   );
 }
 
+
 export function occupancyKey(o: Occupies): string {
-  return o.subject;
+  return `occupies:${o.subject}:${o.object}`;
 }

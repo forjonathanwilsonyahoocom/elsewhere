@@ -115,7 +115,7 @@ export class WorldModel {
   /** Remove an entity and any relationships referencing it. Returns true if present. */
   removeEntity(id: string): boolean {
     const removed = this.entities.delete(id);
-    this.occupancies.delete(id);
+    this.removeOccupanciesFor(id)
     for (const rel of this.relationships.values()) {
       if (rel.subject === id || rel.object === id) {
         this.relationships.delete(relationshipKey(rel));
