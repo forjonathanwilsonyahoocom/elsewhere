@@ -2,6 +2,7 @@ import { Vec3, vec3 } from '../world/WorldModel';
 import { Agent } from './Agent';
 import { WorldModel } from '../world/WorldModel';
 import { ExperienceStream } from '../events/ExperienceStream';
+import { Mutex } from '../utils/Mutex';
 
 /**
  * Actions are tools (§3.4). They return structured results, never raw scene
@@ -36,10 +37,10 @@ export function defaultActionResult(ok: boolean, message: string, changes: strin
  * Agent actions. Movement mutates the agent's own position/orientation (a
  * self-action); interaction records intent and emits an event (§3.4, §3.5).
  */
-import { Mutex } from '../utils/Mutex';
 
 export class AgentActions implements Actions {
-  private readonly mutex = new Mutex();
+  constructor(
+    private readonly mutex: Mutex,
     private readonly agent: Agent,
     private readonly world: WorldModel,
     private readonly stream?: ExperienceStream,
