@@ -36,8 +36,10 @@ export function defaultActionResult(ok: boolean, message: string, changes: strin
  * Agent actions. Movement mutates the agent's own position/orientation (a
  * self-action); interaction records intent and emits an event (§3.4, §3.5).
  */
+import { Mutex } from '../utils/Mutex';
+
 export class AgentActions implements Actions {
-  constructor(
+  private readonly mutex = new Mutex();
     private readonly agent: Agent,
     private readonly world: WorldModel,
     private readonly stream?: ExperienceStream,
@@ -48,7 +50,12 @@ export class AgentActions implements Actions {
     if (!this.agent.capabilities.canMove) {
       return { ok: false, applied: false, message: 'Agent lacks the move capability.', reason: 'no-move-capability' };
     }
-    this.agent.setPosition(position);
+    const release = await this.mutex.acquire();
+try {
+  // existing body
+}
+finally { release(); }
+
     this.agent.setState('moving');
     const changes = [`position set to (${position.x.toFixed(2)}, ${position.y.toFixed(2)}, ${position.z.toFixed(2)})`];
     this.stream?.emitActor('agent', this.agent.id, 'agent-moved', undefined, {
@@ -69,7 +76,12 @@ export class AgentActions implements Actions {
     }
     const direction = { x: entity.position.x - this.agent.position.x, y: entity.position.y - this.agent.position.y, z: entity.position.z - this.agent.position.z };
     const length = Math.sqrt(direction.x ** 2 + direction.y ** 2 + direction.z ** 2) || 1;
-    this.agent.setViewpoint({ x: direction.x / length, y: direction.y / length, z: direction.z / length });
+    const release = await this.mutex.acquire();
+try {
+  // existing body
+}
+finally { release(); }
+
     this.agent.setState('inspecting');
     const changes = [`looking at ${entity.name} (${entityId})`];
     this.stream?.emitActor('agent', this.agent.id, 'agent-looked-at', entityId, { target: entityId, direction });
