@@ -48,6 +48,10 @@ Milestone 1A materializes the seams and proves the core loop:
         ▼
    SceneGraph (Three.js) — rendering only
 ```
+*Milestone 1A.2 – Agent Inhabitation*:
+
+> **Spatial occupancy** – The world model now tracks which space an entity occupies via an `occupies` relationship.  This allows the agent to reason about “where” things are without embedding position data in the entity itself.
+
 
 ### Layered modules
 

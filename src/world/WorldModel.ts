@@ -1,4 +1,5 @@
 import { RELATIONSHIP_KINDS, Relationship, isRelationship, relationshipKey } from './Relationships';
+import { Occupies, occupancyKey, isOccupies } from './Occupancy';
 
 /**
  * Native numeric vectors. We deliberately do NOT expose Three.js Vector3 /
@@ -101,6 +102,7 @@ export function defaultRotation(): Quat {
 export class WorldModel {
   private readonly entities = new Map<string, WorldEntity>();
   private readonly relationships = new Map<string, Relationship>();
+  private readonly occupancies = new Map<string, Occupies>();
 
   constructor() {}
 
@@ -113,6 +115,7 @@ export class WorldModel {
   /** Remove an entity and any relationships referencing it. Returns true if present. */
   removeEntity(id: string): boolean {
     const removed = this.entities.delete(id);
+    this.occupancies.delete(id);
     for (const rel of this.relationships.values()) {
       if (rel.subject === id || rel.object === id) {
         this.relationships.delete(relationshipKey(rel));
@@ -182,11 +185,46 @@ export class WorldModel {
     return result;
   }
 
+ 
+  addOccupancy(occ: Occupies): Occupies {
+    if (!isOccupies(occ)) throw new Error(`Invalid occupancy: ${JSON.stringify(occ)}`);
+    this.occupancies.set(occupancyKey(occ), occ);
+    return occ;
+  }
+
+  removeOccupancy(subject: string, object: string): boolean {
+    const key = `occupies:${subject}:${object}`;
+    return this.occupancies.delete(key);
+  }
+
+  occupantsInSpace(spaceId: string): Occupies[] {
+    return [...this.occupancies.values()].filter(o => o.object === spaceId);
+  }
+
+  spaceOfEntity(entityId: string): Occupies | undefined {
+    return [...this.occupancies.values()].find(o => o.subject === entityId);
+  }
+
+  removeOccupanciesFor(entityId: string): void {
+    for (const [k, o] of this.occupancies.entries()) {
+    if (o.subject === entityId || o.object === entityId) this.occupancies.delete(k);
+    }
+  }
+
+  clearOccupancies(): void {
+    this.occupancies.clear();
+  }
+
   /** Remove all entities and relationships. */
   clear(): void {
     this.entities.clear();
     this.relationships.clear();
+    this.occupancies.clear();
   }
+  
+  occupancies(): Occupies[] { return [...this.occupancies.values()]; }
+  
+  occupancySize(): number { return this.occupancies.size; }
 
   get size(): number {
     return this.entities.size;

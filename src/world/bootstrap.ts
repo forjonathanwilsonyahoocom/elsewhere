@@ -97,7 +97,14 @@ export function bootstrapWorld(options: BootstrapOptions): BootstrapResult {
     world.registerEntity(spec);
     entityIds.push(spec.id);
   }
+  const defaultSpaceId = 'garden';
+  world.addOccupancy({ kind: 'occupies', subject: 'garden', object: defaultSpaceId });
 
+  for (const id of entityIds) {
+    if (id !== 'garden') {
+      world.addOccupancy({ kind: 'occupies', subject: id, object: defaultSpaceId });
+    }
+  }
   // --- Relationships -------------------------------------------------------
   const relationships: Relationship[] = [
     { kind: 'contains', subject: 'garden', object: 'bench' },
