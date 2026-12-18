@@ -8,10 +8,12 @@ import { ExperienceStream } from '../src/events/ExperienceStream';
 import { WorldModel } from '../src/world/WorldModel';
 import { vec3, defaultRotation } from '../src/world/WorldModel';
 import { bootstrapWorld } from '../src/world/bootstrap';
+import { Mutex } from '../src/utils/Mutex';
 
 function setupAgent() {
   const { world } = bootstrapWorld({ worldId: 'w' });
   const stream = new ExperienceStream('w', 's');
+  const mutex = new Mutex()
   const registry = new AgentRegistryImpl(stream);
   const agent = registry.register({
     id: 'agent-1', name: 'Resident', worldId: 'w',
@@ -19,7 +21,7 @@ function setupAgent() {
     viewpoint: vec3(0, 0, -1),
   });
   const perception = new SemanticPerception(world, stream);
-  const actions = new AgentActions(agent, world, stream);
+  const actions = new AgentActions(mutex, agent, world, stream);
   const dispatcher = createToolDispatcher(agent, world, perception, actions);
   return { world, agent, stream, actions, dispatcher };
 }
