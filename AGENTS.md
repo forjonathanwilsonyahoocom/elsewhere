@@ -389,6 +389,30 @@ Add tools one at a time. The schema is stable; the tool list grows.
 6. Implement basic agent actions: movement, orientation, and interaction intent.
 7. Emit structured experience events for agent actions and resulting world changes.
 
+## Milestone 1A.2: Persistent Spatial World
+**Goal:** Establish a persistent world model whose spatial state exists independently of application runtime, agent instances, external controllers, and rendering systems.
+1. Establish persistent world identity.
+2. Introduce first-class spatial domains (spaces).
+3. Support spatial coordinates relative to individual spaces.
+4. Establish persistent spatial occupancy for entities and agents.
+5. Support spatial queries across all occupants within a space.
+6. Support explicit relationships between spaces, including visibility and traversal connections.
+7. Ensure movement updates authoritative spatial occupancy.
+8. Ensure world and occupancy state survive runtime termination and reconstruction.
+9. Keep persistence and spatial authority independent of Three.js.
+Non-goals
+- Distributed simulation.
+- Physical collision or physics.
+- Complete geometric representation of spaces.
+- Full geographic information systems.
+- Multi-world federation.
+- Agent connectivity and external sessions.
+- Autonomous inhabitants.
+Success criterion
+A world can be created, populated with spaces, entities, and agents, modified through spatial actions, shut down, and reconstructed with its spatial state intact.
+
+No agent runtime or Three.js scene needs to be running for that state to exist.
+
 ## Milestone 1A.5: Agent Connectivity
 
 Goal: Establish a generic, externally accessible interface through which independent controllers can interact with persistent agents inhabiting an Elsewhere world, without requiring a specific agent runtime, framework, or integration.
