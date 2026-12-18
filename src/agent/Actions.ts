@@ -45,25 +45,26 @@ export class AgentActions implements Actions {
     private readonly world: WorldModel,
     private readonly stream?: ExperienceStream,
     private readonly approachThreshold: number = 1.0,
-  ) {}
+  ) { }
 
   async moveTo(position: Vec3): Promise<ActionResult> {
     if (!this.agent.capabilities.canMove) {
       return { ok: false, applied: false, message: 'Agent lacks the move capability.', reason: 'no-move-capability' };
     }
     const release = await this.mutex.acquire();
-try {
-  // existing body
-}
-finally { release(); }
+    try {
+      this.agent.setPosition(position);
+      this.agent.setState('moving');
+      const changes = [`position set to (${position.x.toFixed(2)}, ${position.y.toFixed(2)}, ${position.z.toFixed(2)})`];
+      this.stream?.emitActor('agent', this.agent.id, 'agent-moved', undefined, {
+        target: 'self',
+        position,
+        changes,
+      });
+    }
+    finally { release(); }
 
-    this.agent.setState('moving');
-    const changes = [`position set to (${position.x.toFixed(2)}, ${position.y.toFixed(2)}, ${position.z.toFixed(2)})`];
-    this.stream?.emitActor('agent', this.agent.id, 'agent-moved', undefined, {
-      target: 'self',
-      position,
-      changes,
-    });
+
     return { ok: true, applied: true, message: `Moved to (${position.x.toFixed(2)}, ${position.y.toFixed(2)}, ${position.z.toFixed(2)}).`, changes };
   }
 
@@ -75,18 +76,21 @@ finally { release(); }
     if (!entity) {
       return { ok: false, applied: false, message: `Unknown entity: ${entityId}.`, reason: 'unknown-entity' };
     }
-    const direction = { x: entity.position.x - this.agent.position.x, y: entity.position.y - this.agent.position.y, z: entity.position.z - this.agent.position.z };
-    const length = Math.sqrt(direction.x ** 2 + direction.y ** 2 + direction.z ** 2) || 1;
-    const release = await this.mutex.acquire();
-try {
-  // existing body
-}
-finally { release(); }
 
-    this.agent.setState('inspecting');
-    const changes = [`looking at ${entity.name} (${entityId})`];
-    this.stream?.emitActor('agent', this.agent.id, 'agent-looked-at', entityId, { target: entityId, direction });
-    return { ok: true, applied: true, message: `Looking at ${entity.name}.`, changes };
+    const release = await this.mutex.acquire();
+    try {
+      const direction = { x: entity.position.x - this.agent.position.x, y: entity.position.y - this.agent.position.y, z: entity.position.z - this.agent.position.z };
+      const length = Math.sqrt(direction.x ** 2 + direction.y ** 2 + direction.z ** 2) || 1;
+
+      this.agent.setViewpoint({ x: direction.x / length, y: direction.y / length, z: direction.z / length });
+      this.agent.setState('inspecting');
+
+      const changes = [`looking at ${entity.name} (${entityId})`];
+      this.stream?.emitActor('agent', this.agent.id, 'agent-looked-at', entityId, { target: entityId, direction });
+      return { ok: true, applied: true, message: `Looking at ${entity.name}.`, changes };
+    }
+    finally { release(); }
+
   }
 
   async approach(entityId: string): Promise<ActionResult> {
@@ -128,8 +132,8 @@ finally { release(); }
     }
     const requiredCapability =
       action === 'inspect' ? 'inspectable' :
-      action === 'grab' ? 'grabbable' :
-      undefined;
+        action === 'grab' ? 'grabbable' :
+          undefined;
 
     if (!requiredCapability || !entity.capabilities.includes(requiredCapability)) {
       return {
