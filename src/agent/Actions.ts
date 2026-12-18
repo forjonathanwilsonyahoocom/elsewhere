@@ -61,11 +61,11 @@ export class AgentActions implements Actions {
         position,
         changes,
       });
+      return { ok: true, applied: true, message: `Moved to (${position.x.toFixed(2)}, ${position.y.toFixed(2)}, ${position.z.toFixed(2)}).`, changes };
     }
     finally { release(); }
 
 
-    return { ok: true, applied: true, message: `Moved to (${position.x.toFixed(2)}, ${position.y.toFixed(2)}, ${position.z.toFixed(2)}).`, changes };
   }
 
   async lookAt(entityId: string): Promise<ActionResult> {
