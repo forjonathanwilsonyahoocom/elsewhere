@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "three": "^0.164.1"
+    "three": "^0.164.1",
+    "uuid": "^11.1.0"
   },
   "devDependencies": {
     "fastify": "^4.x",
