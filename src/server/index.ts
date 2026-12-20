@@ -19,7 +19,7 @@ interface Session {
 }
 
 const sessions = new Map<string, Session>();
-const registry = createAgentRegistry(); // global registry for agents
+export const registry = createAgentRegistry(); // global registry for agents
 
 const server = Fastify({ logger: false });
 
