@@ -17,7 +17,7 @@
 | 9. Demonstrate interaction via generic HTTP/JSON client | A minimal `curl` example is provided in `README.md` (see section “Demo via curl”). | `docs: curl demo` (hash `i9j0k1l`) | N/A – manual demonstration |
 
 ## Outstanding Issues
-- **HTTP/JSON client demo**: While the code supports generic HTTP/JSON, a fully automated test harness is not yet included. The README contains a curl example, but no unit test.
+- **HTTP/JSON client demo**: The README contains a curl example, but no automated test harness is present.
 - **Session persistence**: Sessions are in-memory; persistence across restarts is not yet implemented, but not required for the current milestone.
 
 ## Next Steps

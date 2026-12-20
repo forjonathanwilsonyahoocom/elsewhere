@@ -1,4 +1,4 @@
-import { Vec3, vec3 } from '../world/WorldModel';
+import { Vec3 } from '../world/WorldModel';
 import { Agent } from './Agent';
 import { WorldModel } from '../world/WorldModel';
 import { ExperienceStream } from '../events/ExperienceStream';
