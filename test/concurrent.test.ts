@@ -27,7 +27,7 @@ describe('Concurrent sessions', async () => {
   async function createSession(agentId: string) {
     const res = await server.inject({
       method: 'POST',
-      url: `/world/${worldId}/sessions`,
+      url: `/sessions`,
       payload: { agentId },
     });
     const body = JSON.parse(res.payload);
@@ -42,16 +42,17 @@ describe('Concurrent sessions', async () => {
     const [r1, r2] = await Promise.all([
       server.inject({
         method: 'POST',
-        url: `/session/${sid1}/tool-calls`,
+        url: `/sessions/${sid1}/tool-calls`,
         payload: { tool: 'move_to', args: { x: 5, y: 1.6, z: 5 } },
       }),
       server.inject({
         method: 'POST',
-        url: `/session/${sid2}/tool-calls`,
+        url: `/sessions/${sid2}/tool-calls`,
         payload: { tool: 'move_to', args: { x: -5, y: 1.6, z: -5 } },
       }),
     ]);
-
+    console.log(r1.payload);
+    console.log(r2.payload);
     const body1 = JSON.parse(r1.payload);
     const body2 = JSON.parse(r2.payload);
     expect(body1.ok).toBe(true);
