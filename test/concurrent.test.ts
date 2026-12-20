@@ -51,8 +51,6 @@ describe('Concurrent sessions', async () => {
         payload: { tool: 'move_to', args: { x: -5, y: 1.6, z: -5 } },
       }),
     ]);
-    console.log(r1.payload);
-    console.log(r2.payload);
     const body1 = JSON.parse(r1.payload);
     const body2 = JSON.parse(r2.payload);
     expect(body1.ok).toBe(true);
@@ -60,6 +58,8 @@ describe('Concurrent sessions', async () => {
 
     // final position should be one of the two (mutex ensures no race)
     const finalPos = registry.get('a1')!.position;
+
+    console.log(finalPos)
     const ok1 = finalPos.x === 5 && finalPos.z === 5;
     const ok2 = finalPos.x === -5 && finalPos.z === -5;
     expect(ok1 || ok2).toBe(true);

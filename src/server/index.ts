@@ -2,6 +2,7 @@ import Fastify from 'fastify';
 import { v4 as uuidv4 } from 'uuid';
 import { bootstrapWorld } from '../world/bootstrap';
 import { AgentRegistry, createAgentRegistry } from '../agent/AgentRegistry';
+import { AgentActions } from '../agent/Actions';
 import { ExperienceStream } from '../events/ExperienceStream';
 import { createToolDispatcher } from '../agent/tools';
 import { AgentImpl } from '../agent/Agent';
@@ -44,16 +45,13 @@ server.post('/sessions', async (req, reply) => {
   const { world } = bootstrapWorld({ worldId: wid });
   const stream = new ExperienceStream(wid, undefined);
   const mutex = new Mutex();
+  // Import real AgentActions for proper behavior
+  const actions = new AgentActions(mutex, agent, world, stream);
   const dispatcher = createToolDispatcher(agent, world, {
     observe: async (id) => ({ /* placeholder */ }),
     inspect: async (id) => ({ /* placeholder */ }),
     captureView: async (id) => ({ /* placeholder */ }),
-  }, {
-    moveTo: async (p) => ({ ok: true, applied: true, changes: [], reason: '' }),
-    lookAt: async (id) => ({ ok: true, applied: true, changes: [], reason: '' }),
-    approach: async (id) => ({ ok: true, applied: true, changes: [], reason: '' }),
-    interact: async (id, action) => ({ ok: true, applied: true, changes: [], reason: '' }),
-  });
+  }, actions);
   const sid = uuidv4();
   const session: Session = { id: sid, agentId, worldId: wid, world, stream, dispatcher };
   sessions.set(sid, session);
@@ -69,7 +67,7 @@ server.post('/sessions/:sessionId/tool-calls', async (req, reply) => {
     return;
   }
   const call = req.body as any;
-  const result = session.dispatcher.dispatch(call);
+  const result = await session.dispatcher.dispatch(call);  // ← await!
   reply.send(result);
 });
 

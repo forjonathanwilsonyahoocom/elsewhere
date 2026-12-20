@@ -124,7 +124,8 @@ describe('ToolDispatcher', () => {
 
   it('rejects unknown tools', async () => {
     const { dispatcher } = setupAgent();
-    const result = dispatcher.dispatch({ tool: 'teleport', args: {} });
+    const result = await dispatcher.dispatch({ tool: 'teleport', args: {} });
+    console.log(result)
     expect(result.ok).toBe(false);
     expect(result.error).toContain('Unknown tool');
   });
