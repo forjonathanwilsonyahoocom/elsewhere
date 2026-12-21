@@ -17,7 +17,7 @@
 | 9. Demonstrate interaction via generic HTTP/JSON client | A minimal `http` example is provided in `README.md` (see section “Demo via http”). | `docs: http demo` (hash `i9j0k1l`) | N/A – manual demonstration |
 
 ## Outstanding Issues
-- **HTTP/JSON client demo**: The README contains a http example, but no automated test harness is present.
+- **HTTP/JSON client demo**: An automated integration test harness is present in `test/http-demo.test.ts`.
 - **Session persistence**: Sessions are in-memory; persistence across restarts is not yet implemented, but not required for the current milestone.
 
 ## Next Steps
