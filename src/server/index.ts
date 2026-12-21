@@ -1,4 +1,4 @@
-import Fastify from 'fastify';
+import Fastify, { FastifyInstance } from 'fastify';
 import { v4 as uuidv4 } from 'uuid';
 import { bootstrapWorld } from '../world/bootstrap';
 import { AgentRegistry, createAgentRegistry } from '../agent/AgentRegistry';
@@ -8,6 +8,7 @@ import { createToolDispatcher } from '../agent/tools';
 import { WorldModel } from '../world/WorldModel';
 import { Mutex } from '../utils/Mutex';
 import { SemanticPerception } from '../agent/Perception';
+import { AgentOptions } from '../agent/Agent';
 
 // In-memory session store
 interface Session {
@@ -17,12 +18,48 @@ interface Session {
   world: WorldModel;
   stream: ExperienceStream;
   dispatcher: ReturnType<typeof createToolDispatcher>;
-}/move_to
+}
 
 const sessions = new Map<string, Session>();
 export const registry: AgentRegistry = createAgentRegistry(); // global registry for agents
 
-const server = Fastify({ logger: false });
+export const server: FastifyInstance = Fastify({ logger: false });
+
+/**
+ * POST /agents
+ *
+ * Body:
+ *   {
+ *     name: string,            // optional; defaults to a UUID‑derived name
+ *     capabilities?: string[], // optional; defaults to ['movable','inspectable']
+ *   }
+ *
+ * Response:
+ *   { id: string, name: string, capabilities: string[] }
+ */
+server.post('/agents', async (req, reply) => {
+  const { name, capabilities , worldId } = req.body as Partial<AgentOptions>;
+
+  // Build a minimal spec – the registry will fill defaults
+  const spec: AgentOptions = {
+    id: uuidv4(),
+    worldId: worldId?? 'w',
+    name: name ?? `Agent-${uuidv4().slice(0, 6)}`,
+    capabilities: capabilities ?? {canMove : true, canLook :true, canInteract: true, canObserve: true},
+    // Other fields are optional and get defaulted by `createAgentRegistry`
+  };
+
+  // Register and return
+  const agent = registry.register(spec);
+  
+  reply.send({
+    id: agent.id,
+    name: agent.name,
+    capabilities: agent.capabilities,
+  });
+});
+
+
 
 // List agents
 server.get('/agents', async (_req, reply) => {
@@ -32,6 +69,7 @@ server.get('/agents', async (_req, reply) => {
 // Create session
 server.post('/sessions', async (req, reply) => {
   const { agentId, worldId } = req.body as { agentId?: string; worldId?: string };
+
   if (!agentId) {
     reply.status(400).send({ error: 'agentId required' });
     return;
@@ -91,4 +129,32 @@ server.get('/sessions/:sessionId/events', async (req, reply) => {
   });
 });
 
+/* ────────────────────────────────────────────────────────
+   Helper that starts the server on a free port
+   ──────────────────────────────────────────────────────── */
+export async function startServer(
+  options: { port?: number } = {}
+): Promise<{ server: FastifyInstance; url: string; port: number }> {
+  // Fastify v4: { address: string; port: number }
+  // Fastify v3/v2: string (e.g. "127.0.0.1:3000")
+  const listenResult = await server.listen({
+    port: options.port ?? 0,
+  }) as string | { address: string; port: number };
+
+  // Normalize the result to always have a port number
+  let actualPort: number;
+
+  if (typeof listenResult === 'string') {
+    const match = listenResult.match(/:(\d+)$/);
+    actualPort = match ? parseInt(match[1], 10) : 0;
+  } else {
+    // At this point TypeScript knows listenResult is the object form
+    actualPort = listenResult.port;
+  }
+
+  const url = `http://localhost:${actualPort}`;
+  return { server, url, port: actualPort };
+}
+
+/* exported default (for manual start) */
 export default server;
