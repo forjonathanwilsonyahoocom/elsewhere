@@ -87,7 +87,16 @@ describe('http integration', () => {
     console.log(observe2)
     expect(observe2).toContain('floating-lantern');
 
-    // 4. Interact with the floating-lantern
+    // 4. Interact with the light from floating-lantern
+    const interact2 = await fetch(`${base}/tool-calls`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tool: 'interact', args: { entityId: 'lantern-light', action: "grab" } }),
+    }).then(r => r.text());
+    console.log(interact2)
+    expect(interact2).toContain('Lantern Light does not support grab.');
+
+    // 5. Interact with the floating-lantern
     const interact = await fetch(`${base}/tool-calls`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -95,5 +104,7 @@ describe('http integration', () => {
     }).then(r => r.text());
     console.log(interact)
     expect(interact).toContain('Intent recorded: grab Floating Lantern.');
+
+    
   });
 });

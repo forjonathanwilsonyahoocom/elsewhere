@@ -111,10 +111,11 @@ export function bootstrapWorld(options: BootstrapOptions): BootstrapResult {
   const relationships: Relationship[] = [
     { kind: 'contains', subject: 'garden', object: 'bench' },
     { kind: 'contains', subject: 'garden', object: 'statue' },
-    { kind: 'contains', subject: 'garden', object: 'lantern-light' },
-    { kind: 'supports', subject: 'bench', object: 'lantern-light' },
+    { kind: 'contains', subject: 'garden', object: 'statue' },
+    { kind: 'contains', subject: 'garden', object: 'floating-lantern' },
     { kind: 'visibleFrom', subject: 'lantern-light', object: 'garden' },
-    { kind: 'interactsWith', subject: 'lantern', object: 'lantern-light' },
+    { kind: 'interactsWith', subject: 'floating-lantern', object: 'lantern-light' },
+    { kind: 'interactsWith', subject: 'lantern-light', object: 'bench' },
   ];
   for (const rel of relationships) {
     world.addRelationship(rel);

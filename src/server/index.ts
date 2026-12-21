@@ -38,20 +38,20 @@ export const server: FastifyInstance = Fastify({ logger: false });
  *   { id: string, name: string, capabilities: string[] }
  */
 server.post('/agents', async (req, reply) => {
-  const { name, capabilities , worldId } = req.body as Partial<AgentOptions>;
+  const { name, capabilities, worldId } = req.body as Partial<AgentOptions>;
 
   // Build a minimal spec – the registry will fill defaults
   const spec: AgentOptions = {
     id: uuidv4(),
-    worldId: worldId?? 'w',
+    worldId: worldId ?? 'w',
     name: name ?? `Agent-${uuidv4().slice(0, 6)}`,
-    capabilities: capabilities ?? {canMove : true, canLook :true, canInteract: true, canObserve: true},
+    capabilities: capabilities ?? { canMove: true, canLook: true, canInteract: true, canObserve: true },
     // Other fields are optional and get defaulted by `createAgentRegistry`
   };
 
   // Register and return
   const agent = registry.register(spec);
-  
+
   reply.send({
     id: agent.id,
     name: agent.name,
@@ -85,7 +85,7 @@ server.post('/sessions', async (req, reply) => {
   const mutex = new Mutex();
   // Import real AgentActions for proper behavior
   const actions = new AgentActions(mutex, agent, world, stream);
-  const perceptions = new SemanticPerception(world)
+  const perceptions = new SemanticPerception(world, stream)
   const dispatcher = createToolDispatcher(agent, perceptions, actions);
   const sid = uuidv4();
   const session: Session = { id: sid, agentId, worldId: wid, world, stream, dispatcher };
@@ -121,12 +121,20 @@ server.get('/sessions/:sessionId/events', async (req, reply) => {
   });
   const handler = (event: any) => {
     const data = JSON.stringify(event);
+    
     reply.raw.write(`data: ${data}\n\n`);
   };
   const unsub = session.stream.subscribe(handler);
+
   reply.raw.on('close', () => {
     unsub();
+    reply.raw.end();        // ensure no dangling writes
   });
+
+  setTimeout(() => {
+    unsub();
+    reply.raw.end();
+  }, 5000); // close after 5 s (adjust as needed)
 });
 
 /* ────────────────────────────────────────────────────────
