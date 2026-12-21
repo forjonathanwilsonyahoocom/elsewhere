@@ -1,11 +1,11 @@
-// test/curl-demo.test.ts
+// test/http-demo.test.ts
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import fetch from 'node-fetch';
 
 // ← Import the helper that starts Fastify for us
 import { startServer } from '../src/server/index.js';   // adjust the path if needed
 
-describe('curl integration', () => {
+describe('http integration', () => {
   let serverInfo: { server: import('fastify').FastifyInstance; url: string; port: number };
   let sessionId: string | undefined;
 
@@ -41,7 +41,7 @@ describe('curl integration', () => {
     serverInfo?.server?.close();
   });
 
-  it('performs a full curl sequence', async () => {
+  it('performs a full http sequence', async () => {
     const { port } = serverInfo;
     const base = `http://localhost:${port}/sessions/${sessionId}`;
 
