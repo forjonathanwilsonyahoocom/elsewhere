@@ -90,7 +90,9 @@ const light: EntitySpec = {
 };
 
 export function bootstrapWorld(options: BootstrapOptions): BootstrapResult {
-  const world = new WorldModel();
+
+
+  const world = new WorldModel(options.worldId);
   const entityIds: string[] = [];
 
   for (const spec of [garden, lantern, bench, statue, light]) {

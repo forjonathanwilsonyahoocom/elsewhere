@@ -1,15 +1,8 @@
 import * as THREE from 'three';
-import * as THREE from 'three';
 import {
   BoundingBox,
   Quat,
-  QuatLike,
   Vec3,
-  Vec3Like,
-  WorldEntity,
-  boundingBoxFromCenterSize,
-  quatFromVec3,
-  vec3FromLike,
   boundingBoxFromMinMax,
 } from './WorldModel';
 
@@ -58,8 +51,8 @@ export function threeFromBoundingBox(box: BoundingBox): THREE.Box3 {
   );
 }
 
-export function quaternionFromVec3(q: Quat): THREE.Quaternion {
-  return new THREE.Quaternion(q.x, q.y, q.z, q.w);
+export function quaternionFromVec3(q: Vec3): THREE.Quaternion {
+  return new THREE.Quaternion(q.x, q.y, q.z, 0);
 }
 
 export function boundingBoxToThree(box: BoundingBox): THREE.Box3 {

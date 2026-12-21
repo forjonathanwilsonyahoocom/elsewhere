@@ -3,17 +3,13 @@ import { describe, it, expect } from 'vitest';
 import server from '../src/server/index';
 import { registry } from '../src/server/index';
 import { AgentOptions } from '../src/agent/Agent';
-import { AgentActions } from '../src/agent/Actions';
-import { Mutex } from '../src/utils/Mutex';
-import { SemanticPerception } from '../src/agent/Perception';
 import { bootstrapWorld } from '../src/world/bootstrap';
-import { ExperienceStream } from '../src/events/ExperienceStream';
-import { createToolDispatcher } from '../src/agent/tools';
 
 describe('Concurrent sessions', async () => {
   // bootstrap once
   const worldId = 'concurrent';
-  const { world } = bootstrapWorld({ worldId });
+  bootstrapWorld({ worldId });
+
 
   // create agents
   const agentOpts: AgentOptions[] = [

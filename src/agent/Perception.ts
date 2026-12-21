@@ -66,7 +66,19 @@ export class SemanticPerception implements Perception {
     const entities = position ? this.world.entitiesNear(position, 10) : this.world.entityIds();
     const relationships = this.world.relationshipsFor(...entities);
     const summary = this.summarize(entities, relationships);
-    return { entities, relationships, semanticSummary: summary };
+    
+    const observation: WorldObservation = { entities, relationships, semanticSummary: summary };
+
+    // Emit via the helper
+    this.stream?.emitActor(
+      'agent',        // actorType
+      observerId,     // actorId
+      'observe',      // kind
+      undefined,      // targetId
+      { observation }, // payload
+    );
+
+    return observation;
   }
 
   async inspect(entityId: string): Promise<EntityDescription> {
@@ -78,19 +90,41 @@ export class SemanticPerception implements Perception {
       relationships: this.world.relationshipsFor(entityId).map((r) => r.kind),
       capabilities: entity.capabilities,
     };
-    return { entity, detailedNotes: notes };
+    const description: EntityDescription = { entity, detailedNotes: notes };
+
+    // Emit via the helper
+    this.stream?.emitActor(
+      'agent',        // actorType
+      entityId,       // actorId (you could use the inspector’s id instead)
+      'inspect',      // kind
+      entityId,       // targetId
+      { description }, // payload
+    );
+
+    return description;
   }
 
   async captureView(_observerId: string): Promise<VisualObservation> {
     // Stub: establishes the interface for future image-based perception (§3.3,
     // §M2). Returns a well-formed but empty visual observation.
-    return {
+    const visual: VisualObservation = {
       format: 'rgba',
       width: 0,
       height: 0,
       data: null,
       capturedAt: Date.now(),
     };
+
+    // Emit via the helper
+    this.stream?.emitActor(
+      'agent',        // actorType
+      _observerId,    // actorId
+      'captureView',  // kind
+      undefined,      // targetId
+      { visual },     // payload
+    );
+
+    return visual;
   }
 
   private summarize(entities: string[], relationships: Relationship[]): string {

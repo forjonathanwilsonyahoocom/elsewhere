@@ -39,6 +39,17 @@ describe('registry (scene <-> semantic) conversion', () => {
 });
 
 describe('registry/world sync boundary', () => {
+
+    const createTestDom = () => {
+    const div = document.createElement('div');
+    // give it some size so the aspect‑ratio calculations are sane
+    div.style.width = '800px';
+    div.style.height = '600px';
+    document.body.appendChild(div);
+    return div;
+  };
+
+
   it('syncs a semantic entity transform into the scene graph', () => {
     const world = new WorldModel();
     world.registerEntity({
@@ -49,8 +60,9 @@ describe('registry/world sync boundary', () => {
       properties: {}, capabilities: [],
     });
 
-    const scene = new SceneGraphImpl({});
-    scene.registerMesh('bench', makeBoxMesh([2, 0.6, 0.8], 0x888888));
+    const dom = createTestDom()
+    const scene = new SceneGraphImpl(dom);
+    scene.registerMesh('bench', makeBoxMesh(vec3(2, 0.6, 0.8), 0x888888));
 
     scene.syncTransform('bench', vec3(3, 0.5, 0), quatFromVec3(defaultRotation()));
 
@@ -60,10 +72,13 @@ describe('registry/world sync boundary', () => {
     expect(meshes[0].position.x).toBeCloseTo(3, 5);
     expect(meshes[0].position.y).toBeCloseTo(0.5, 5);
     expect(meshes[0].position.z).toBeCloseTo(0, 5);
+
+    document.body.removeChild(dom); // clean‑up after the test
   });
 
   it('unregistering removes the mesh from the scene', () => {
     const world = new WorldModel();
+    const dom = createTestDom()
     world.registerEntity({
       id: 'bench', name: 'Bench', type: 'furniture',
       position: vec3(3, 0.5, 0),
@@ -71,15 +86,18 @@ describe('registry/world sync boundary', () => {
       bounds: boundingBoxFromCenterSize(vec3(3, 0.5, 0), vec3(2, 0.6, 0.8)),
       properties: {}, capabilities: [],
     });
-    const scene = new SceneGraphImpl({});
-    scene.registerMesh('bench', makeBoxMesh([2, 0.6, 0.8], 0x888888));
+    const scene = new SceneGraphImpl(dom);
+    scene.registerMesh('bench', makeBoxMesh(vec3(2, 0.6, 0.8), 0x888888));
     expect(scene.meshesFor('bench')).toHaveLength(1);
     scene.unregisterMesh('bench');
     expect(scene.meshesFor('bench')).toHaveLength(0);
+    document.body.removeChild(dom); // clean‑up after the test
   });
 
   it('syncTransform is a no-op for unknown entities', () => {
-    const scene = new SceneGraphImpl({});
+    const dom = createTestDom()
+    const scene = new SceneGraphImpl(dom);
     expect(() => scene.syncTransform('missing', vec3(0, 0, 0), quatFromVec3(defaultRotation()))).not.toThrow();
+    document.body.removeChild(dom); // clean‑up after the test
   });
 });

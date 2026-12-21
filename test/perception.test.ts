@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ExperienceStream } from '../src/events/ExperienceStream';
 import { SemanticPerception } from '../src/agent/Perception';
 import { WorldModel } from '../src/world/WorldModel';
-import { vec3, vec3FromLike, defaultRotation, boundingBoxFromCenterSize } from '../src/world/WorldModel';
+import { vec3 } from '../src/world/WorldModel';
 import { bootstrapWorld } from '../src/world/bootstrap';
 
 describe('SemanticPerception', () => {
@@ -76,10 +76,8 @@ describe('SemanticPerception with stream', () => {
   });
 
   it('emits observe as an event when wired to a stream', async () => {
-    const { world } = bootstrapWorld({ worldId: 'w' });
     const spy = vi.fn();
     stream.subscribe(spy);
-    const perception = new SemanticPerception(world, stream);
     await perception.observe('garden');
     // observe() itself does not emit; the stream is available for other seams.
     expect(stream.handlerCount).toBe(1);

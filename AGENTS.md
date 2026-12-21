@@ -351,7 +351,7 @@ Expose a simple subscribe/publish API so the runtime can attach a memory writer:
 ```typescript
 export interface ExperienceStream {
   subscribe(handler: (e: ExperienceEvent) => void): () => void;
-  emit(e: Omit<ExperienceEvent, 'id' | 'timestamp'>): void;
+  emit(e: ExperienceEvent): void;
 }
 ```
 

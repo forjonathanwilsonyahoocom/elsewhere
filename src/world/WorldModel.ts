@@ -1,6 +1,7 @@
-import { RELATIONSHIP_KINDS, Relationship, isRelationship, relationshipKey } from './Relationships';
+import { Relationship, isRelationship, relationshipKey } from './Relationships';
 import { Occupies, occupancyKey, isOccupies } from './Occupancy';
 
+import { v7 as uuidv7 } from 'uuid';
 /**
  * Native numeric vectors. We deliberately do NOT expose Three.js Vector3 /
  * Quaternion to the agent API (see §3.2). These plain interfaces are the
@@ -99,41 +100,46 @@ export function defaultRotation(): Quat {
  * The semantic world model. It is authoritative for entity identity, meaning,
  * capabilities, and relationships. It intentionally holds NO Three.js objects.
  */
-export class WorldModel {
-  private readonly entities = new Map<string, WorldEntity>();
-  private readonly relationships = new Map<string, Relationship>();
-  private readonly occupancies = new Map<string, Occupies>();
+export class WorldModel {  
+  /** A stable identifier for this world instance */
+  readonly worldId: string;
+  private readonly entitiesMap = new Map<string, WorldEntity>();
+  private readonly relationshipsMap = new Map<string, Relationship>();
+  private readonly occupanciesMap = new Map<string, Occupies>();
 
-  constructor() {}
+  constructor(worldId?: string) {
+    // if caller didn't supply an ID, generate a UUID‑7
+    this.worldId = worldId ?? uuidv7();
+  }
 
   /** Register or replace an entity. Returns the stored entity. */
   registerEntity(entity: WorldEntity): WorldEntity {
-    this.entities.set(entity.id, entity);
+    this.entitiesMap.set(entity.id, entity);
     return entity;
   }
 
   /** Remove an entity and any relationships referencing it. Returns true if present. */
   removeEntity(id: string): boolean {
-    const removed = this.entities.delete(id);
+    const removed = this.entitiesMap.delete(id);
     this.removeOccupanciesFor(id)
-    for (const rel of this.relationships.values()) {
+    for (const rel of this.relationshipsMap.values()) {
       if (rel.subject === id || rel.object === id) {
-        this.relationships.delete(relationshipKey(rel));
+        this.relationshipsMap.delete(relationshipKey(rel));
       }
     }
     return removed;
   }
 
   getEntity(id: string): WorldEntity | undefined {
-    return this.entities.get(id);
+    return this.entitiesMap.get(id);
   }
 
   hasEntity(id: string): boolean {
-    return this.entities.has(id);
+    return this.entitiesMap.has(id);
   }
 
   entityIds(): string[] {
-    return [...this.entities.keys()];
+    return [...this.entitiesMap.keys()];
   }
 
   /** Add or replace a relationship. */
@@ -141,28 +147,28 @@ export class WorldModel {
     if (!isRelationship(rel)) {
       throw new Error(`Invalid relationship: ${JSON.stringify(rel)}`);
     }
-    this.relationships.set(relationshipKey(rel), rel);
+    this.relationshipsMap.set(relationshipKey(rel), rel);
     return rel;
   }
 
   getRelationship(relKey: string): Relationship | undefined {
-    return this.relationships.get(relKey);
+    return this.relationshipsMap.get(relKey);
   }
 
   relationships(): Relationship[] {
-    return [...this.relationships.values()];
+    return [...this.relationshipsMap.values()];
   }
 
   /** All relationships touching a given entity (either endpoint). */
-  relationshipsFor(entityId: string): Relationship[] {
-    const result: Relationship[] = [];
-    for (const rel of this.relationships.values()) {
-      if (rel.subject === entityId || rel.object === entityId) {
-        result.push(rel);
-      }
+relationshipsFor(...entityIds: string[]): Relationship[] {
+  const result: Relationship[] = [];
+  for (const rel of this.relationshipsMap.values()) {
+    if (entityIds.includes(rel.subject) || entityIds.includes(rel.object)) {
+      result.push(rel);
     }
-    return result;
   }
+  return result;
+}
 
   /** Entities directly referenced by relationships (either endpoint). */
   relatedEntityIds(entityId: string): string[] {
@@ -177,7 +183,7 @@ export class WorldModel {
   /** Entities within a radius of a position, using bounding-box proximity. */
   entitiesNear(position: Vec3, radius: number): string[] {
     const result: string[] = [];
-    for (const entity of this.entities.values()) {
+    for (const entity of this.entitiesMap.values()) {
       if (distVec3(position, entity.position) <= radius) {
         result.push(entity.id);
       }
@@ -188,45 +194,45 @@ export class WorldModel {
  
   addOccupancy(occ: Occupies): Occupies {
     if (!isOccupies(occ)) throw new Error(`Invalid occupancy: ${JSON.stringify(occ)}`);
-    this.occupancies.set(occupancyKey(occ), occ);
+    this.occupanciesMap.set(occupancyKey(occ), occ);
     return occ;
   }
 
   removeOccupancy(subject: string, object: string): boolean {
     const key = `occupies:${subject}:${object}`;
-    return this.occupancies.delete(key);
+    return this.occupanciesMap.delete(key);
   }
 
   occupantsInSpace(spaceId: string): Occupies[] {
-    return [...this.occupancies.values()].filter(o => o.object === spaceId);
+    return [...this.occupanciesMap.values()].filter(o => o.object === spaceId);
   }
 
   spaceOfEntity(entityId: string): Occupies | undefined {
-    return [...this.occupancies.values()].find(o => o.subject === entityId);
+    return [...this.occupanciesMap.values()].find(o => o.subject === entityId);
   }
 
   removeOccupanciesFor(entityId: string): void {
-    for (const [k, o] of this.occupancies.entries()) {
-    if (o.subject === entityId || o.object === entityId) this.occupancies.delete(k);
+    for (const [k, o] of this.occupanciesMap.entries()) {
+    if (o.subject === entityId || o.object === entityId) this.occupanciesMap.delete(k);
     }
   }
 
   clearOccupancies(): void {
-    this.occupancies.clear();
+    this.occupanciesMap.clear();
   }
 
   /** Remove all entities and relationships. */
   clear(): void {
-    this.entities.clear();
-    this.relationships.clear();
-    this.occupancies.clear();
+    this.entitiesMap.clear();
+    this.relationshipsMap.clear();
+    this.occupanciesMap.clear();
   }
   
-  occupancies(): Occupies[] { return [...this.occupancies.values()]; }
+  occupancies(): Occupies[] { return [...this.occupanciesMap.values()]; }
   
-  occupancySize(): number { return this.occupancies.size; }
+  occupancySize(): number { return this.occupanciesMap.size; }
 
   get size(): number {
-    return this.entities.size;
+    return this.entitiesMap.size;
   }
 }

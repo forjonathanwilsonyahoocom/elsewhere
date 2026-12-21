@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { WorldModel } from '../src/world/WorldModel';
-import { vec3, vec3FromLike, addVec3, subVec3, distVec3, boundingBoxFromCenterSize, boundingBoxFromMinMax, defaultRotation } from '../src/world/WorldModel';
+import { vec3, vec3FromLike, addVec3, subVec3, distVec3, boundingBoxFromCenterSize, defaultRotation } from '../src/world/WorldModel';
 import { Relationship, isRelationship, relationshipKey } from '../src/world/Relationships';
 import { bootstrapWorld } from '../src/world/bootstrap';
 
@@ -17,6 +17,8 @@ describe('WorldModel', () => {
       properties: {},
       capabilities: ['inspectable'],
     });
+
+    expect(entity.id).toBe('a');
     expect(world.hasEntity('a')).toBe(true);
     expect(world.getEntity('a')?.name).toBe('Alpha');
     expect(world.entityIds()).toEqual(['a']);
@@ -38,8 +40,21 @@ describe('WorldModel', () => {
 
   it('rejects invalid relationships', () => {
     const world = new WorldModel();
-    expect(() => world.addRelationship({ kind: 'notAKind', subject: 'a', object: 'b' })).toThrow();
-    expect(() => world.addRelationship({ kind: 'contains', subject: 'a', object: 5 })).toThrow();
+
+    expect(() =>
+      world.addRelationship({
+        kind: 'notAKind' as any,   // <-- cast to any
+        subject: 'a',
+        object: 'b',
+      })
+    ).toThrow();
+
+    // 2️⃣ Invalid object type – should throw
+    expect(() => world.addRelationship({
+      kind: 'contains' as any,   // ✅ valid kind
+      subject: 'a',
+      object: 5 as any,          // ❌ object must be a string id
+    })).toThrow();
   });
 
   it('computes relationships for an entity and related ids', () => {
@@ -62,7 +77,7 @@ describe('WorldModel', () => {
     const world = new WorldModel();
     world.registerEntity({ id: 'a', name: 'A', type: 'place', position: vec3(0, 0, 0), rotation: defaultRotation(), bounds: boundingBoxFromCenterSize(vec3(0, 0, 0), vec3(1, 1, 1)), properties: {}, capabilities: [] });
     world.clear();
-    expect(world.size).toBe(0);
+    expect(world.occupancySize()).toBe(0);
   });
 });
 

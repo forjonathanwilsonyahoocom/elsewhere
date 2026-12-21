@@ -1,12 +1,10 @@
 import { describe, it, expect, vi } from 'vitest';
-import { AgentImpl } from '../src/agent/Agent';
 import { AgentRegistryImpl } from '../src/agent/AgentRegistry';
 import { SemanticPerception } from '../src/agent/Perception';
 import { AgentActions } from '../src/agent/Actions';
 import { createToolDispatcher } from '../src/agent/tools';
 import { ExperienceStream } from '../src/events/ExperienceStream';
-import { WorldModel } from '../src/world/WorldModel';
-import { vec3, defaultRotation } from '../src/world/WorldModel';
+import { vec3 } from '../src/world/WorldModel';
 import { bootstrapWorld } from '../src/world/bootstrap';
 import { Mutex } from '../src/utils/Mutex';
 
@@ -22,7 +20,7 @@ function setupAgent() {
   });
   const perception = new SemanticPerception(world, stream);
   const actions = new AgentActions(mutex, agent, world, stream);
-  const dispatcher = createToolDispatcher(agent, world, perception, actions);
+  const dispatcher = createToolDispatcher(perception, actions);
   return { world, agent, stream, actions, dispatcher };
 }
 
@@ -44,7 +42,7 @@ describe('AgentActions', () => {
     agent.capabilities.canMove = false;
     const result = await actions.moveTo(vec3(1, 1.6, 1));
     expect(result.ok).toBe(false);
-    expect(result.reason).toBe('no-move-capability');
+    if (result.ok == false) expect(result.reason).toBe('no-move-capability');
   });
 
   it('lookAt rotates the viewpoint toward the entity', async () => {
@@ -60,7 +58,7 @@ describe('AgentActions', () => {
     const { actions } = setupAgent();
     const result = await actions.lookAt('nope');
     expect(result.ok).toBe(false);
-    expect(result.reason).toBe('unknown-entity');
+    if (result.ok == false) expect(result.reason).toBe('unknown-entity');
   });
 
   it('approach moves halfway toward the entity', async () => {
@@ -80,12 +78,12 @@ describe('AgentActions', () => {
   });
 
   it('interact records intent and emits an event for interactable entities', async () => {
-    const { agent, stream, actions } = setupAgent();
+    const { stream, actions } = setupAgent();
     const spy = vi.fn();
     stream.subscribe(spy);
     const result = await actions.interact('floating-lantern', 'inspect');
     expect(result.ok).toBe(true);
-    expect(result.changes).toContain('intent: inspect Floating Lantern');
+    if (result.ok) expect(result.changes).toContain('intent: inspect Floating Lantern');
     expect(spy).toHaveBeenCalledTimes(1);
     expect(spy.mock.calls[0][0].kind).toBe('agent-interacted');
     expect(spy.mock.calls[0][0].targetId).toBe('floating-lantern');
@@ -95,13 +93,13 @@ describe('AgentActions', () => {
     const { actions } = setupAgent();
     const result = await actions.interact('garden', 'grab');
     expect(result.ok).toBe(false);
-    expect(result.reason).toBe('not-interactable');
+    if (result.ok == false) expect(result.reason).toBe('not-interactable');
   });
 });
 
 describe('ToolDispatcher', () => {
   it('routes observe, inspect, capture_view, move_to, look_at, approach, interact', async () => {
-    const { agent, world, perception, actions } = setupAgent();
+    const { } = setupAgent();
     const result = await dispatchSequence();
     expect(result).toBe(true);
   });
@@ -124,8 +122,12 @@ describe('ToolDispatcher', () => {
 
   it('rejects unknown tools', async () => {
     const { dispatcher } = setupAgent();
-    const result = await dispatcher.dispatch({ tool: 'teleport', args: {} });
-    console.log(result)
+
+    // Force the compiler to accept an invalid tool name
+    const result = await dispatcher.dispatch(
+      { tool: 'teleport', args: {} } as any
+    );
+
     expect(result.ok).toBe(false);
     expect(result.error).toContain('Unknown tool');
   });

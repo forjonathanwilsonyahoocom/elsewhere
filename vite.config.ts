@@ -4,7 +4,9 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   plugins: [],
   test: {
-    environment: 'node',
+    // Use jsdom so we get a `document`, `window`, etc.
+    environment: 'jsdom',
     include: ['test/**/*.test.ts'],
+    globals: true,
   },
 });

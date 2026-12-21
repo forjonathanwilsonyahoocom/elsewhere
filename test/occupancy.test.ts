@@ -1,6 +1,5 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { WorldModel } from '../src/world/WorldModel';
-import { Occupies } from '../src/world/Occupancy';
 import { vec3, defaultRotation, boundingBoxFromCenterSize } from '../src/world/WorldModel';
 
 describe('Occupancy', () => {

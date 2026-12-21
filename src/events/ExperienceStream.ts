@@ -6,6 +6,8 @@
  * runtime subscribes and consumes the stream.
  */
 
+import { v7 as uuidv7 } from 'uuid';
+
 export type ActorType = 'agent' | 'human' | 'environment';
 
 export interface ExperienceEvent {
@@ -23,16 +25,6 @@ export interface ExperienceEvent {
 
 export type ExperienceHandler = (event: ExperienceEvent) => void;
 
-/**
- * Minimal UUID7 generator. §5.1 says "use UUID7 time including uuids". We
- * implement a compact UUID7 to avoid a hard dependency while keeping the
- * well-formed, sortable ids the schema expects.
- */
-export function uuid7(): string {
-  const nanos = (Date.now() * 1000 + Math.floor(Math.random() * 1000)) % 1_000_000_000;
-  const hex = nanos.toString(16).padStart(12, '0');
-  return `01${(Date.now() >>> 32).toString(16).padStart(8, '0')}-${hex.slice(0, 4)}-${hex.slice(4, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}`;
-}
 
 export class ExperienceStream {
   private readonly worldId: string;
@@ -51,11 +43,11 @@ export class ExperienceStream {
     };
   }
 
-  emit(event: Omit<ExperienceEvent, 'id' | 'timestamp'>): void {
+  emit(event: ExperienceEvent): void {
     const now = Date.now();
     const full: ExperienceEvent = {
       ...event,
-      id: event.id ?? uuid7(),
+      id: event.id ?? uuidv7(),
       timestamp: event.timestamp ?? now,
     };
     for (const handler of [...this.handlers]) {
@@ -73,7 +65,7 @@ export class ExperienceStream {
     correlationId?: string,
   ): ExperienceEvent {
     const event: ExperienceEvent = {
-      id: uuid7(),
+      id: uuidv7(),
       kind,
       actorType,
       actorId,

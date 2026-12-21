@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Vec3, Quat, vec3, quatFromVec3, defaultRotation } from '../world/WorldModel';
+import { Vec3, Quat } from '../world/WorldModel';
 import { vec3ToThree, quatToThree } from '../world/registry';
 
 /**
@@ -27,12 +27,13 @@ export class SceneGraphImpl implements SceneGraph {
   readonly scene: THREE.Scene;
   readonly camera: THREE.PerspectiveCamera;
   private readonly meshes = new Map<string, THREE.Object3D>();
-
-  constructor(private readonly domElement: HTMLElement) {
+  private readonly domElement: HTMLElement;
+  constructor(_domElement: HTMLElement) {
+    this.domElement = _domElement;
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(
       75,
-      domElement.clientWidth / domElement.clientHeight,
+      this.domElement.clientWidth / this.domElement.clientHeight,
       0.1,
       1000,
     );
@@ -66,7 +67,9 @@ export class SceneGraphImpl implements SceneGraph {
   }
 
   meshesFor(entityId: string): THREE.Object3D[] {
-    return [...this.meshes.values()];
+    // Return an array with the single mesh (or an empty array if not found).
+    const mesh = this.meshes.get(entityId);
+    return mesh ? [mesh] : [];
   }
 
   render(): void {

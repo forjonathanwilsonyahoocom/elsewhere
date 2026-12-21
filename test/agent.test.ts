@@ -22,7 +22,7 @@ describe('AgentImpl', () => {
     const agent = new AgentImpl({
       id: 'a', name: 'A', worldId: 'w',
       position: vec3(1, 2, 3),
-      rotation: quatFromVec3({ x: 0, y: 0, z: 0, w: 1 }),
+      rotation: quatFromVec3({ x: 0, y: 0, z: 0 }),
       viewpoint: vec3(0, 0, -1),
     });
     agent.setPosition(vec3(4, 5, 6));
@@ -51,6 +51,7 @@ describe('AgentRegistry', () => {
     const b = registry.register({ id: 'b', name: 'B', worldId: 'w' });
     expect(registry.has('a')).toBe(true);
     expect(registry.get('a')).toBe(a);
+    expect(registry.get('b')).toBe(b);
     expect(registry.agentIds().sort()).toEqual(['a', 'b']);
     expect(registry.agents().length).toBe(2);
     const removed = registry.remove('a');

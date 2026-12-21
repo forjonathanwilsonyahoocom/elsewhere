@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { bootstrapWorld } from './world/bootstrap';
-import { vec3, vec3FromThree, quatFromThree, vec3ToThree, quatToThree } from './world/registry';
+import { vec3FromThree, vec3ToThree, quatToThree } from './world/registry';
 import { ExperienceStream } from './events/ExperienceStream';
 import { createAgentRegistry } from './agent/AgentRegistry';
 import { SemanticPerception } from './agent/Perception';
 import { AgentActions } from './agent/Actions';
-import { createToolDispatcher } from './agent/tools';
 import { SceneGraphImpl, makeBoxMesh } from './scene/scene';
+import { Mutex } from './utils/Mutex';
+import { vec3, quatFromVec3 } from './world/WorldModel';
 
 /**
  * Minimal entry / harness (§Milestone 1A step 9).
@@ -23,15 +24,16 @@ export interface ElsewhereHarness {
   tick(): void;
   /** Tear down subscriptions. */
   dispose(): void;
+  runDemo(): Promise<void>;
 }
 
-export function createHarness(domElement: HTMLElement): ElsewhereHarness {
-  const { world, entityIds } = bootstrapWorld({ worldId: 'elsewhere-1', sessionId: 'demo-session' });
+export function createHarness(domElement: HTMLElement): Promise<ElsewhereHarness> {
+  const { world } = bootstrapWorld({ worldId: 'elsewhere-1', sessionId: 'demo-session' });
 
   const stream = new ExperienceStream('elsewhere-1', 'demo-session');
   const registry = createAgentRegistry(stream);
-  const perception = new SemanticPerception(world, stream);
-  const actions = new AgentActions(/* agent set below */);
+  const perception = new SemanticPerception(world);
+  const mutex = new Mutex()
 
   // Register an independent agent with its own identity, position, orientation,
   // and viewpoint (§3.1).
@@ -39,15 +41,14 @@ export function createHarness(domElement: HTMLElement): ElsewhereHarness {
     id: 'agent-1',
     name: 'Elsewhere Resident',
     position: vec3(0, 1.6, 6),
-    rotation: quatFromVec3({ x: 0, y: 0, z: 0, w: 1 }),
+    rotation: quatFromVec3({ x: 0, y: 0, z: 0 }),
     viewpoint: vec3(0, 0, -1),
     capabilities: { canMove: true, canLook: true, canInteract: true, canObserve: true },
     worldId: 'elsewhere-1',
     sessionId: 'demo-session',
   });
 
-  actions = new AgentActions(agent, world, stream);
-  const dispatcher = createToolDispatcher(agent, world, perception, actions);
+  const actions = new AgentActions(mutex, agent, world, stream);
 
   // --- Three.js scene graph (rendering only) ------------------------------
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -66,8 +67,8 @@ export function createHarness(domElement: HTMLElement): ElsewhereHarness {
   for (const spec of meshSpecs) {
     const entity = world.getEntity(spec.id);
     if (entity) {
-      scene.registerMesh(spec.id, makeBoxMesh(spec.size, spec.color));
-      scene.syncTransform(spec.id, vec3FromThree(vec3ToThree(entity.position)), quatToThree(quatFromThree(entity.rotation)));
+      scene.registerMesh(spec.id, makeBoxMesh(vec3(...spec.size), spec.color));
+      scene.syncTransform(spec.id, vec3FromThree(vec3ToThree(entity.position)), quatToThree(quatFromVec3(entity.rotation)));
     }
   }
 
@@ -77,21 +78,21 @@ export function createHarness(domElement: HTMLElement): ElsewhereHarness {
     seen.push(`${event.kind}(${event.actorId})`);
   });
 
-  // --- Demo: agent observes, moves, looks, interacts ----------------------
-  async function runDemo(): Promise<void> {
-    const observation = await perception.observe(agent.id);
-    console.log(`[elsewhere] Agent observed ${observation.entities.length} entities: ${observation.entities.join(', ')}`);
+  return Promise.resolve({
+    // --- Demo: agent observes, moves, looks, interacts ----------------------
+    async runDemo() {
+      const observation = await perception.observe(agent.id);
+      console.log(`[elsewhere] Agent observed ${observation.entities.length} entities: ${observation.entities.join(', ')}`);
 
-    const lookResult = await actions.lookAt('floating-lantern');
-    console.log(`[elsewhere] ${lookResult.message}`);
+      const lookResult = await actions.lookAt('floating-lantern');
+      console.log(`[elsewhere] ${lookResult.message}`);
 
-    const interactResult = await actions.interact('floating-lantern', 'inspect');
-    console.log(`[elsewhere] ${interactResult.message}`);
+      const interactResult = await actions.interact('floating-lantern', 'inspect');
+      console.log(`[elsewhere] ${interactResult.message}`);
 
-    console.log(`[elsewhere] Agent received ${seen.length} events: ${seen.join('; ')}`);
-  }
+      console.log(`[elsewhere] Agent received ${seen.length} events: ${seen.join('; ')}`);
+    },
 
-  return {
     tick() {
       // Sync the agent's semantic position/orientation into the scene graph.
       const q = quatToThree(agent.rotation);
@@ -103,19 +104,20 @@ export function createHarness(domElement: HTMLElement): ElsewhereHarness {
       unsubscribe();
       renderer.dispose();
     },
-  };
+  });
 }
 
 // Only auto-run when executed directly (not when imported by tests).
 if (import.meta.url === `file://${import.meta.url}`) {
   const dom = document.getElementById('root');
   if (dom) {
-    createHarness(dom).then((harness) => {
-      void runDemo();
+    createHarness(dom).then(async (harness) => {
+      await harness.runDemo();
       // Keep the loop alive in a browser context.
       let frame = 0;
       const loop = () => {
         frame = requestAnimationFrame(loop);
+        console.log(frame)
         harness.tick();
       };
       loop();

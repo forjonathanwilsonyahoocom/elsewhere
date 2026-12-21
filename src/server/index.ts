@@ -5,9 +5,9 @@ import { AgentRegistry, createAgentRegistry } from '../agent/AgentRegistry';
 import { AgentActions } from '../agent/Actions';
 import { ExperienceStream } from '../events/ExperienceStream';
 import { createToolDispatcher } from '../agent/tools';
-import { AgentImpl } from '../agent/Agent';
 import { WorldModel } from '../world/WorldModel';
 import { Mutex } from '../utils/Mutex';
+import { SemanticPerception } from '../agent/Perception';
 
 // In-memory session store
 interface Session {
@@ -17,10 +17,10 @@ interface Session {
   world: WorldModel;
   stream: ExperienceStream;
   dispatcher: ReturnType<typeof createToolDispatcher>;
-}
+}/move_to
 
 const sessions = new Map<string, Session>();
-export const registry = createAgentRegistry(); // global registry for agents
+export const registry: AgentRegistry = createAgentRegistry(); // global registry for agents
 
 const server = Fastify({ logger: false });
 
@@ -47,11 +47,8 @@ server.post('/sessions', async (req, reply) => {
   const mutex = new Mutex();
   // Import real AgentActions for proper behavior
   const actions = new AgentActions(mutex, agent, world, stream);
-  const dispatcher = createToolDispatcher(agent, world, {
-    observe: async (id) => ({ /* placeholder */ }),
-    inspect: async (id) => ({ /* placeholder */ }),
-    captureView: async (id) => ({ /* placeholder */ }),
-  }, actions);
+  const perceptions = new SemanticPerception(world)
+  const dispatcher = createToolDispatcher(perceptions, actions);
   const sid = uuidv4();
   const session: Session = { id: sid, agentId, worldId: wid, world, stream, dispatcher };
   sessions.set(sid, session);

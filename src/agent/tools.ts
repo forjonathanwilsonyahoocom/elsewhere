@@ -1,7 +1,5 @@
 import { WorldObservation, EntityDescription, VisualObservation } from './Perception';
 import { ActionResult } from './Actions';
-import { Agent } from './Agent';
-import { WorldModel } from '../world/WorldModel';
 
 /**
  * Transport-independent tool-call surface (§0, §5.2). The external runtime
@@ -39,12 +37,9 @@ export interface ToolDispatcher {
 export async function dispatchTool(
   tool: ToolName,
   args: Record<string, unknown>,
-  agent: Agent,
-  world: WorldModel,
   perception: { observe: (id: string) => Promise<WorldObservation>; inspect: (id: string) => Promise<EntityDescription>; captureView: (id: string) => Promise<VisualObservation> },
   actions: { moveTo: (p: { x: number; y: number; z: number }) => Promise<ActionResult>; lookAt: (id: string) => Promise<ActionResult>; approach: (id: string) => Promise<ActionResult>; interact: (id: string, action: string) => Promise<ActionResult> },
-  session?: string,
-): AgentToolResult {
+): Promise<AgentToolResult> {
   const base = { ok: false, tool, result: undefined };
   switch (tool) {
     case 'observe': {
@@ -82,8 +77,6 @@ export async function dispatchTool(
 }
 
 export function createToolDispatcher(
-  agent: Agent,
-  world: WorldModel,
   perception: {
     observe: (id: string) => Promise<WorldObservation>;
     inspect: (id: string) => Promise<EntityDescription>;
@@ -98,6 +91,6 @@ export function createToolDispatcher(
 ): ToolDispatcher {
   return {
     dispatch: async (call: AgentToolCall): Promise<AgentToolResult> =>
-      dispatchTool(call.tool, call.args, agent, world, perception, actions, call.session),
+      dispatchTool(call.tool, call.args, perception, actions),
   };
 }
