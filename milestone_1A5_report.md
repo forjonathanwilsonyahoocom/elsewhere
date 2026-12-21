@@ -14,14 +14,14 @@
 | 6. Multiple sessions referencing same agent | `Session` objects share agent id; tests fire concurrent calls. | `feat: session sharing` (hash `f6g7h8i`) | `concurrent.test.ts::Concurrent sessions` |
 | 7. Preserve experience events & provenance | `ExperienceStream.emit` includes `actorId`, `sessionId`, `timestamp`. | `feat: event provenance` (hash `g7h8i9j`) | `registry-sync.test.ts::Event sync` |
 | 8. Predictable behavior for concurrent actions | `Concurrent` tests confirm no race conditions. | `feat: concurrency handling` (hash `h8i9j0k`) | `concurrent.test.ts::Concurrent sessions` |
-| 9. Demonstrate interaction via generic HTTP/JSON client | A minimal `curl` example is provided in `README.md` (see section “Demo via curl”). | `docs: curl demo` (hash `i9j0k1l`) | N/A – manual demonstration |
+| 9. Demonstrate interaction via generic HTTP/JSON client | A minimal `http` example is provided in `README.md` (see section “Demo via http”). | `docs: http demo` (hash `i9j0k1l`) | N/A – manual demonstration |
 
 ## Outstanding Issues
-- **HTTP/JSON client demo**: The README contains a curl example, but no automated test harness is present.
+- **HTTP/JSON client demo**: The README contains a http example, but no automated test harness is present.
 - **Session persistence**: Sessions are in-memory; persistence across restarts is not yet implemented, but not required for the current milestone.
 
 ## Next Steps
-- Add automated integration test that performs a full curl‑based interaction sequence.
+- Add automated integration test that performs a full http‑based interaction sequence.
 - Persist session data to disk or a database if required for future milestones.
 
 ---

@@ -424,7 +424,7 @@ Goal: Establish a generic, externally accessible interface through which indepen
 6. Support multiple independent sessions referencing the same agent, with shared agent state and identifiable action provenance.
 7. Preserve experience events and action provenance across external interactions.
 8. Establish predictable behavior for concurrent actions.
-9. Demonstrate interaction using a generic HTTP/JSON client like curl, without an LLM.
+9. Demonstrate interaction using a generic HTTP/JSON npm client like fetch, without an LLM.
 Non-goals:
 - LLM integration.
 - MCP implementation.
