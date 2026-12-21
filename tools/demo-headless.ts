@@ -23,7 +23,7 @@ async function run() {
 
   const perception = new SemanticPerception(world, stream);
   const actions = new AgentActions(new Mutex(), agent, world, stream);
-  const dispatcher = createToolDispatcher(agent, world, perception, actions);
+  const dispatcher = createToolDispatcher(agent, perception, actions);
 
   // Subscribe to events
   stream.subscribe(e => console.log(`[event] ${e.kind} (${e.actorId})`));

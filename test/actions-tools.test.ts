@@ -20,7 +20,7 @@ function setupAgent() {
   });
   const perception = new SemanticPerception(world, stream);
   const actions = new AgentActions(mutex, agent, world, stream);
-  const dispatcher = createToolDispatcher(perception, actions);
+  const dispatcher = createToolDispatcher(agent, perception, actions);
   return { world, agent, stream, actions, dispatcher };
 }
 

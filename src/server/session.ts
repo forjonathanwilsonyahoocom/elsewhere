@@ -4,5 +4,5 @@ export interface Session {
   worldId: string;
   world: import('../world/WorldModel').WorldModel;
   stream: import('../events/ExperienceStream').ExperienceStream;
-  dispatcher: import('../agent/tools').ToolDispatcher;
+  dispatcher: import('../agent/tools').AgentToolDispatcher;
 }

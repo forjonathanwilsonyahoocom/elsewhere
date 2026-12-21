@@ -1,5 +1,7 @@
-import { WorldObservation, EntityDescription, VisualObservation } from './Perception';
-import { ActionResult } from './Actions';
+import { CaptureFormat, SemanticPerception } from './Perception';
+import { AgentActions } from './Actions';
+import { Vec3 } from '../world/WorldModel';
+import { Agent } from './Agent';
 
 /**
  * Transport-independent tool-call surface (§0, §5.2). The external runtime
@@ -9,6 +11,7 @@ import { ActionResult } from './Actions';
  */
 
 export type ToolName =
+  | 'unknown'
   | 'observe'
   | 'inspect'
   | 'capture_view'
@@ -30,67 +33,130 @@ export interface AgentToolResult {
   error?: string;
 }
 
-export interface ToolDispatcher {
+export interface AgentToolDispatcher {
   dispatch(call: AgentToolCall): Promise<AgentToolResult>;
 }
 
-export async function dispatchTool(
-  tool: ToolName,
+/**
+ * Map a tool name + args to the real implementation.
+ *
+ * The dispatcher is intentionally simple – it just switches on the
+ * `tool` field and forwards the arguments to the corresponding
+ * method on either the perception or the action interface.
+ *
+ * All methods return the `AgentToolResult` shape that the runtime
+ * expects.  If a tool is unknown we return a clear error.
+ */
+function dispatchTool(
+  agent: Agent,
+  tool: string,
   args: Record<string, unknown>,
-  perception: { observe: (id: string) => Promise<WorldObservation>; inspect: (id: string) => Promise<EntityDescription>; captureView: (id: string) => Promise<VisualObservation> },
-  actions: { moveTo: (p: { x: number; y: number; z: number }) => Promise<ActionResult>; lookAt: (id: string) => Promise<ActionResult>; approach: (id: string) => Promise<ActionResult>; interact: (id: string, action: string) => Promise<ActionResult> },
+  perception: SemanticPerception,
+  actions: AgentActions,
 ): Promise<AgentToolResult> {
-  const base = { ok: false, tool, result: undefined };
   switch (tool) {
+    // --- Perception tools ----------------------------------------------------
     case 'observe': {
-      const id = String(args.agentId ?? args.observerId);
-      return { ...base, ok: true, result: await perception.observe(id) };
+      // `observe` takes no args
+      return perception
+        .observe(agent.id)
+        .then((res) => ({
+          ok: true,
+          tool,
+          result: res,
+        }));
     }
+
     case 'inspect': {
-      const id = String(args.entityId);
-      return { ...base, ok: true, result: await perception.inspect(id) };
+      const { entityId } = args as { entityId: string };
+      return perception
+        .inspect(entityId)
+        .then((res) => ({
+          ok: true,
+          tool,
+          result: res,
+        }));
     }
+
     case 'capture_view': {
-      const id = String(args.agentId ?? args.observerId);
-      return { ...base, ok: true, result: await perception.captureView(id) };
+      const { format } = args as { format?: CaptureFormat};
+      return perception
+        .captureView(agent.id, format)
+        .then((res) => ({
+          ok: true,
+          tool,
+          result: res,
+        }));
     }
+
+    // --- Action tools --------------------------------------------------------
     case 'move_to': {
-      const p = { x: Number(args.x), y: Number(args.y), z: Number(args.z) };
-      return { ...base, ok: true, result: await actions.moveTo(p) };
+      const { x, y, z } = args as { x: number; y: number; z: number };
+      const pos: Vec3 = { x, y, z };
+      return actions
+        .moveTo(pos)
+        .then((res) => ({
+          ok: true,
+          tool,
+          result: res,
+        }));
     }
+
     case 'look_at': {
-      const id = String(args.entityId);
-      return { ...base, ok: true, result: await actions.lookAt(id) };
+      const { entityId } = args as { entityId: string };
+      return actions
+        .lookAt(entityId)
+        .then((res) => ({
+          ok: true,
+          tool,
+          result: res,
+        }));
     }
+
     case 'approach': {
-      const id = String(args.entityId);
-      return { ...base, ok: true, result: await actions.approach(id) };
+      const { entityId } = args as { entityId: string };
+      return actions
+        .approach(entityId)
+        .then((res) => ({
+          ok: true,
+          tool,
+          result: res,
+        }));
     }
+
     case 'interact': {
-      const id = String(args.entityId);
-      const action = String(args.action);
-      return { ...base, ok: true, result: await actions.interact(id, action) };
+      const { entityId, action } = args as { entityId: string; action?: string };
+      return actions
+        .interact(entityId, action)
+        .then((res) => ({
+          ok: true,
+          tool,
+          result: res,
+        }));
     }
-    default:
-      return { ...base, error: `Unknown tool: ${tool}` };
+
+    // --- Unknown tool ---------------------------------------------------------
+    default: {
+      return Promise.resolve({
+        ok: false,
+        tool: "unknown",
+        result: undefined,
+        error: `Unknown tool "${tool}"`,
+      });
+    }
   }
 }
 
+/**
+ * Public factory that produces the dispatcher the runtime talks to.
+ */
 export function createToolDispatcher(
-  perception: {
-    observe: (id: string) => Promise<WorldObservation>;
-    inspect: (id: string) => Promise<EntityDescription>;
-    captureView: (id: string) => Promise<VisualObservation>;
-  },
-  actions: {
-    moveTo: (p: { x: number; y: number; z: number }) => Promise<ActionResult>;
-    lookAt: (id: string) => Promise<ActionResult>;
-    approach: (id: string) => Promise<ActionResult>;
-    interact: (id: string, action: string) => Promise<ActionResult>;
-  },
-): ToolDispatcher {
+  agent: Agent,
+  perception: SemanticPerception,
+  actions: AgentActions,
+): AgentToolDispatcher {
   return {
     dispatch: async (call: AgentToolCall): Promise<AgentToolResult> =>
-      dispatchTool(call.tool, call.args, perception, actions),
+      dispatchTool(agent, call.tool, call.args, perception, actions),
   };
 }

@@ -11,6 +11,8 @@ import { ExperienceStream } from '../events/ExperienceStream';
  *   - captureView -> raw visual evidence (not pre-structured).
  */
 
+export type CaptureFormat =  'image' | 'depth' | 'rgba' | 'points' 
+
 export interface WorldObservation {
   entities: string[]; // ids of entities in scope
   relationships: Relationship[];
@@ -104,11 +106,11 @@ export class SemanticPerception implements Perception {
     return description;
   }
 
-  async captureView(_observerId: string): Promise<VisualObservation> {
+  async captureView(_observerId: string, _format: CaptureFormat =  'rgba'): Promise<VisualObservation> {
     // Stub: establishes the interface for future image-based perception (§3.3,
     // §M2). Returns a well-formed but empty visual observation.
     const visual: VisualObservation = {
-      format: 'rgba',
+      format: _format,
       width: 0,
       height: 0,
       data: null,

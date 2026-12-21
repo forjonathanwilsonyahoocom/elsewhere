@@ -122,7 +122,7 @@ export class AgentActions implements Actions {
     return { ok: true, applied: true, message: `Approached ${entity.name}.`, changes };
   }
 
-  async interact(entityId: string, action: string): Promise<ActionResult> {
+  async interact(entityId: string, action: string | undefined): Promise<ActionResult> {
     if (!this.agent.capabilities.canInteract) {
       return { ok: false, applied: false, message: 'Agent lacks the interact capability.', reason: 'no-interact-capability' };
     }

@@ -86,7 +86,7 @@ server.post('/sessions', async (req, reply) => {
   // Import real AgentActions for proper behavior
   const actions = new AgentActions(mutex, agent, world, stream);
   const perceptions = new SemanticPerception(world)
-  const dispatcher = createToolDispatcher(perceptions, actions);
+  const dispatcher = createToolDispatcher(agent, perceptions, actions);
   const sid = uuidv4();
   const session: Session = { id: sid, agentId, worldId: wid, world, stream, dispatcher };
   sessions.set(sid, session);
