@@ -53,12 +53,27 @@ describe('http integration', () => {
     }).then(r => r.text());
     console.log(observe1)
     expect(observe1).toContain('garden');
+    expect(observe1).toContain('floating-lantern');
+
+    // 2. Move to an entity
+    const inspect = await fetch(`${base}/tool-calls`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tool: 'inspect', args: { entityId: 'floating-lantern' } }),
+    }).then(r => r.text());
+    console.log(inspect)
+    expect(inspect).toContain('warm');
+    expect(inspect).toContain('position');
+
+    const inspectObj = JSON.parse(inspect);
+    const floatingLanternPos = inspectObj.result.entity.position; 
+
 
     // 2. Move to an entity
     const move = await fetch(`${base}/tool-calls`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ tool: 'move_to', args: { entity: 'bench' } }),
+      body: JSON.stringify({ tool: 'move_to', args: floatingLanternPos }),
     }).then(r => r.text());
     console.log(move)
     expect(move).toContain('position set to');
@@ -70,15 +85,15 @@ describe('http integration', () => {
       body: JSON.stringify({ tool: 'observe', args: {} }),
     }).then(r => r.text());
     console.log(observe2)
-    expect(observe2).toContain('bench');
+    expect(observe2).toContain('floating-lantern');
 
-    // 4. Interact with the bench
+    // 4. Interact with the floating-lantern
     const interact = await fetch(`${base}/tool-calls`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ tool: 'interact', args: { entity: 'bench' } }),
+      body: JSON.stringify({ tool: 'interact', args: { entityId: 'floating-lantern', action: "grab" } }),
     }).then(r => r.text());
     console.log(interact)
-    expect(interact).toContain('interacted');
+    expect(interact).toContain('Intent recorded: grab Floating Lantern.');
   });
 });
