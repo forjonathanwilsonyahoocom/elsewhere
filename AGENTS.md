@@ -269,6 +269,22 @@ Key rules:
 - A synchronization bridge keeps the semantic model's spatial representation consistent with the rendered world.
 - The agent interacts with the semantic model and perception APIs, never directly with Three.js scene objects.
 
+### Architectural Clarifications
+
+- An agent is a participant in the world and is represented as an occupant in the semantic world model.
+- `AgentRegistry` owns agent identity and registration. `WorldModel` owns world presence, occupancy, and physical state. Registration must coordinate these responsibilities without creating duplicate sources of truth.
+- Agents must be able to observe other agents through the same general perception mechanisms used to observe other world entities.
+- Observation, inspection, and perception-stream selection are distinct capabilities:
+  - **Observe:** discover other agents and their generally observable state.
+  - **Inspect:** request additional observable details about a particular agent.
+  - **Select perception stream:** access another agent's perceptual output through an appropriate subscription mechanism.
+- Access to another agent's perception stream does not imply unrestricted access to its private state, internal reasoning, or memory.
+- Agent identity and capabilities should not be conflated with the general `WorldEntity` representation.
+- Independent agents should have independent state and control. Operations on one agent must not inadvertently mutate or block another agent.
+- Reuse existing event and concurrency mechanisms where possible. Do not introduce parallel infrastructure without an implementation need.
+- Do not introduce human-specific concepts as part of this milestone. The result should establish a general agent participation model that can subsequently support humans and autonomous agents through different control interfaces.
+
+
 ## Three independent concepts
 
 1. Intelligence (Controller)
@@ -445,6 +461,15 @@ Non-goals:
 
 
 **Success criterion:** A test can instantiate multiple agents, have them independently observe the world, inspect each other and move towards each other
+### Required integration scenario:
+1. Instantiate two independent agents in the same world.
+2. Register both agents and verify that both become world occupants.
+3. Move Agent B to a known location.
+4. Have Agent A observe the world and discover Agent B.
+5. Have Agent A inspect Agent B and discover its current position.
+6. Have Agent A select Agent B's perception stream.
+7. Move Agent A toward Agent B's location.
+8. Verify that both agents independently retain their state and that the semantic world model reflects their resulting positions.
 
 
 ## Milestone 1B.5: Human and Machine Agent Coexistence
