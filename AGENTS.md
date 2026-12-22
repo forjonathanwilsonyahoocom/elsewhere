@@ -435,18 +435,51 @@ Non-goals:
 
 **Success criterion:** A test or simple harness can instantiate an agent, have it observe the world, move toward an entity, look at it, interact with it, and receive the resulting events and updated observations.
 
-## Milestone 1B: Human Coexistence
+## Milestone 1B.2: Multiple independent agents 
+1. establish that multiple agents can each register a session 
+2. agent registration causes entry into the world as an occupant
+3. perception includes occupant agents for observe and inspect
+4. 2 or more agents can occupy the world, observe and inspect each other
+5. agent A can inspect B and discover agent B position
+6. agent should be able to select another agents perception stream
 
-**Goal:** Establish that a human and an independent agent can inhabit and interact with the same world.
 
-1. Add WebXR entry and a minimal human viewpoint.
-2. Allow a human to enter and navigate the environment.
-3. Support basic human interaction with world objects.
-4. Synchronize changes between the rendering layer and semantic world model.
-5. Emit structured events for relevant human actions and environmental changes.
-6. Allow the agent to observe the human and the results of human interactions.
-7. Verify that human and agent viewpoints remain independent while sharing the same world state.
+**Success criterion:** A test can instantiate multiple agents, have them independently observe the world, inspect each other and move towards each other
 
+
+## Milestone 1B.5: Human and Machine Agent Coexistence
+
+**Goal:** Establish that humans and autonomous agents are participants in the same world, represented through a common agent model but operating through different perception and control interfaces.
+
+1. **Represent humans as agents.**
+   - Humans are registered in the AgentRegistry, like autonomous agents.
+   - Human and machine agents share the same world presence, identity, and interaction model.
+   - Differences in agent type do not require separate world representations.
+
+2. **Introduce alternate control interfaces.**
+   - Add WebXR entry and a minimal human viewpoint.
+   - Allow a human agent to navigate and interact with the environment through WebXR.
+   - Preserve autonomous agent control through its existing perception and action interfaces.
+
+3. **Support shared world interaction.**
+   - Allow both human and machine agents to interact with world objects.
+   - Synchronize changes between control interfaces, the rendering layer, and the semantic world model.
+   - Ensure actions from either agent type produce consistent world-state changes.
+
+4. **Support cross-agent perception.**
+   - Allow autonomous agents to observe and inspect human agents.
+   - Allow human agents to perceive other agents and relevant world state.
+   - Keep agent viewpoints independent while sharing the same underlying world.
+
+5. **Emit structured events.**
+   - Emit events for relevant agent actions and environmental changes.
+   - Make human actions and their resulting world-state changes available to autonomous agents through the existing observation model.
+
+6. **Verify coexistence.**
+   - Verify that a human and one or more autonomous agents can inhabit the same world.
+   - Verify that each can independently perceive, navigate, and interact.
+   - Verify that actions from either control interface are reflected consistently in shared world state.
+   
 **Success criterion:** A human and agent can occupy the same environment, independently navigate and observe it, and see each other's actions reflected in the shared world.
 
 ## Milestone 2: Connect inference-backbone
