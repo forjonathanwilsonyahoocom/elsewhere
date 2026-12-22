@@ -10,14 +10,21 @@ import { Mutex } from '../utils/Mutex';
 import { SemanticPerception } from '../agent/Perception';
 import { AgentOptions } from '../agent/Agent';
 
-// In-memory session store
-interface Session {
-  id: string;
-  agentId: string;
-  worldId: string;
-  world: WorldModel;
-  stream: ExperienceStream;
-  dispatcher: ReturnType<typeof createToolDispatcher>;
+// Helper to subscribe a session to a specific agent's events
+subscribeToAgent(sessionId: string, agentId: string): boolean {
+  const session = sessions.get(sessionId);
+  if (!session) {
+    console.error(`Session ${sessionId} not found.`);
+    return false;
+  }
+  const agent = registry.get(agentId);
+  if (!agent) {
+    console.error(`Agent ${agentId} not found.`);
+    return false;
+  }
+  // The stream already handles all actor events globally. This function primarily
+  // verifies the existence of both the session and the agent.
+  return true;
 }
 
 const sessions = new Map<string, Session>();
@@ -80,7 +87,7 @@ server.post('/sessions', async (req, reply) => {
     return;
   }
   const wid = worldId ?? 'default';
-  const { world } = bootstrapWorld({ worldId: wid });
+  const { world } = await bootstrapWorld({ worldId: wid, mutex: new Mutex() }); // Await bootstrap
   const stream = new ExperienceStream(wid, undefined);
   const mutex = new Mutex();
   // Import real AgentActions for proper behavior
@@ -102,7 +109,7 @@ server.post('/sessions/:sessionId/tool-calls', async (req, reply) => {
     return;
   }
   const call = req.body as any;
-  const result = await session.dispatcher.dispatch(call);  // ← await!
+  const result = await session.dispatcher.dispatch(call);
   reply.send(result);
 });
 

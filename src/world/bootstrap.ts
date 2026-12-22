@@ -1,5 +1,6 @@
 import { WorldModel, Vec3, Quat, vec3, quatFromVec3, defaultRotation, boundingBoxFromCenterSize } from './WorldModel';
 import { Relationship } from './Relationships';
+import { Mutex } from '../utils/Mutex';
 
 /**
  * Minimal environment bootstrap (§Milestone 1A step 1–2).
@@ -13,6 +14,7 @@ import { Relationship } from './Relationships';
 export interface BootstrapOptions {
   worldId: string;
   sessionId?: string;
+  mutex?: Mutex; // <-- Added mutex option
 }
 
 export interface BootstrapResult {
@@ -89,10 +91,8 @@ const light: EntitySpec = {
   capabilities: ['inspectable'],
 };
 
-export function bootstrapWorld(options: BootstrapOptions): BootstrapResult {
-
-
-  const world = new WorldModel(options.worldId);
+export async function bootstrapWorld(options: BootstrapOptions): Promise<BootstrapResult> {
+  const world = new WorldModel(options.worldId, options.mutex); // Pass mutex
   const entityIds: string[] = [];
 
   for (const spec of [garden, lantern, bench, statue, light]) {
@@ -110,7 +110,6 @@ export function bootstrapWorld(options: BootstrapOptions): BootstrapResult {
   // --- Relationships -------------------------------------------------------
   const relationships: Relationship[] = [
     { kind: 'contains', subject: 'garden', object: 'bench' },
-    { kind: 'contains', subject: 'garden', object: 'statue' },
     { kind: 'contains', subject: 'garden', object: 'statue' },
     { kind: 'contains', subject: 'garden', object: 'floating-lantern' },
     { kind: 'visibleFrom', subject: 'lantern-light', object: 'garden' },
