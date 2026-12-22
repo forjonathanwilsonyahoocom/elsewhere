@@ -83,6 +83,19 @@ Milestone 1A materializes the seams and proves the core loop:
 
 ## Getting started
 
+## Universe
+
+The **Universe** is the top‑level construct that groups one or more **Worlds**.  Each world has its own `WorldModel` and `ExperienceStream`.  The `Universe` class in `src/universe/Universe.ts` is responsible for:
+
+- Bootstrapping a default world at startup.
+- Creating new worlds (or cloning an existing one).
+- Providing lookup for a world or its event stream by id.
+- Listing all known worlds.
+
+This allows the server to expose multiple isolated semantic worlds while
+sharing a single runtime.
+
+
 ```bash
 npm install      # install dependencies (three, vite, vitest, typescript)
 npm run build    # type-check and bundle with esbuild
