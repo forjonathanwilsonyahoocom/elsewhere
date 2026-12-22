@@ -16,11 +16,22 @@ export interface AgentRegistry {
 export class AgentRegistryImpl implements AgentRegistry {
   private readonly registeredAgents = new Map<string, AgentImpl>();
 
-  constructor(private readonly stream?: ExperienceStream) {}
+  constructor(private readonly stream?: ExperienceStream, private readonly world?: WorldModel) {}
 
   register(options: AgentOptions): AgentImpl {
     const { agent } = createAgent(options, this.stream);
     this.registeredAgents.set(agent.id, agent);
+    // Register agent in world model
+    this.world?.registerAgentEntity(agent);
+    // Add default occupancy relation if world has default space
+    if (this.world) {
+      const defaultSpace = this.world.getEntity('garden');
+      if (defaultSpace) {
+        this.world.addOccupancy({ kind: 'occupies', subject: agent.id, object: 'garden' });
+      }
+    }
+    // Emit agent-created event
+    this.stream?.emitActor('agent', agent.id, 'agent-created', undefined, { name: agent.name });
     return agent;
   }
 
@@ -47,6 +58,6 @@ export class AgentRegistryImpl implements AgentRegistry {
   }
 }
 
-export function createAgentRegistry(stream?: ExperienceStream): AgentRegistry {
-  return new AgentRegistryImpl(stream);
+export function createAgentRegistry(stream?: ExperienceStream, world?: WorldModel): AgentRegistry {
+  return new AgentRegistryImpl(stream, world);
 }
