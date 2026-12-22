@@ -65,7 +65,11 @@ export class SemanticPerception implements Perception {
 
   async observe(observerId: string): Promise<WorldObservation> {
     const position = this.world.getEntity(observerId)?.position;
-    const entities = position ? this.world.entitiesNear(position, 10) : this.world.entityIds();
+    let entities = position ? this.world.entitiesNear(position, 10) : this.world.entityIds();
+    
+    // Filter entities to include only agents, as required by Milestone 1B.2
+    entities = entities.filter(id => this.world.getEntity(id)?.type === 'agent');
+
     const relationships = this.world.relationshipsFor(...entities);
     const summary = this.summarize(entities, relationships);
 
@@ -91,13 +95,17 @@ export class SemanticPerception implements Perception {
     const notes: Record<string, unknown> = {
       relationships: this.world.relationshipsFor(entityId).map((r) => r.kind),
       capabilities: entity.capabilities,
+      // Include full state for inspection
+      position: entity.position,
+      rotation: entity.rotation,
+      viewpoint: entity.viewpoint,
     };
     const description: EntityDescription = { entity, detailedNotes: notes };
 
-    // Emit via the helper
+    // Emit agent-inspected event
     this.stream?.emitActor(
       'agent',        // actorType
-      entityId,       // actorId (you could use the inspector’s id instead)
+      entityId,       // actorId
       'inspect',      // kind
       entityId,       // targetId
       { description }, // payload

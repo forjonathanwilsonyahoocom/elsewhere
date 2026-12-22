@@ -40,6 +40,7 @@ export interface AgentOptions {
   capabilities?: Partial<AgentCapabilities>;
   worldId: string;
   sessionId?: string;
+  stream?: ExperienceStream; // Added stream for event emission
 }
 
 export function defaultCapabilities(): AgentCapabilities {
@@ -52,6 +53,7 @@ export class AgentImpl implements Agent {
   readonly capabilities: AgentCapabilities;
   readonly worldId: string;
   readonly sessionId?: string;
+  readonly stream?: ExperienceStream; // Added stream reference
 
   position: Vec3;
   rotation: Quat;
@@ -64,6 +66,7 @@ export class AgentImpl implements Agent {
     this.capabilities = { ...defaultCapabilities(), ...options.capabilities };
     this.worldId = options.worldId;
     this.sessionId = options.sessionId;
+    this.stream = options.stream; // Initialize stream
 
     this.position = options.position ?? vec3(0, 1.6, 0);
     this.rotation = options.rotation ?? quatFromVec3(defaultRotation());
@@ -71,15 +74,23 @@ export class AgentImpl implements Agent {
   }
 
   setPosition(position: Vec3): void {
-    this.position = { x: position.x, y: position.y, z: position.z };
+    this.position = position;
+    // Emit agent-moved event
+    if (this.stream) {
+      this.stream.emitActor('agent', this.id, 'agent-moved', this.worldId, { position: this.position });
+    }
   }
 
   setRotation(rotation: Quat): void {
-    this.rotation = { x: rotation.x, y: rotation.y, z: rotation.z, w: rotation.w };
+    this.rotation = rotation;
+    // Emit agent-moved event
+    if (this.stream) {
+      this.stream.emitActor('agent', this.id, 'agent-moved', this.worldId, { rotation: this.rotation });
+    }
   }
 
   setViewpoint(forward: Vec3): void {
-    this.viewpoint = { x: forward.x, y: forward.y, z: forward.z };
+    this.viewpoint = forward;
   }
 
   setState(state: AgentState): void {

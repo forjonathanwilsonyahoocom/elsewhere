@@ -1,5 +1,6 @@
 import { Relationship, isRelationship, relationshipKey } from './Relationships';
 import { Occupies, occupancyKey, isOccupies } from './Occupancy';
+import { Mutex } from '../utils/Mutex'; // <-- Add Mutex import
 
 import { v7 as uuidv7 } from 'uuid';
 /**
@@ -72,6 +73,7 @@ export interface WorldEntity {
   type: string; // e.g. 'place', 'furniture', 'artifact', 'lighting'
   position: Vec3;
   rotation: Quat;
+  viewpoint: Vec3; // Added viewpoint for agent inspection
   bounds: BoundingBox; // derived from a Box3
   properties: Record<string, unknown>;
   capabilities: string[]; // e.g. ['movable', 'inspectable', 'grabbable']
@@ -106,126 +108,167 @@ export class WorldModel {
   private readonly entitiesMap = new Map<string, WorldEntity>();
   private readonly relationshipsMap = new Map<string, Relationship>();
   private readonly occupanciesMap = new Map<string, Occupies>();
+  private readonly mutex: Mutex; // <-- Mutex instance
 
-  constructor(worldId?: string) {
+  constructor(worldId?: string, mutex?: Mutex) {
     // if caller didn't supply an ID, generate a UUID‑7
     this.worldId = worldId ?? uuidv7();
+    this.mutex = mutex ?? new Mutex(); // <-- Use provided or default mutex
   }
 
-  /** Register or replace an entity. Returns the stored entity. */
+  /** Register an entity, typically an AgentImpl, into the world model. */
   registerEntity(entity: WorldEntity): WorldEntity {
     this.entitiesMap.set(entity.id, entity);
     return entity;
   }
 
-  /** Remove an entity and any relationships referencing it. Returns true if present. */
-  removeEntity(id: string): boolean {
-    const removed = this.entitiesMap.delete(id);
-    this.removeOccupanciesFor(id)
-    for (const rel of this.relationshipsMap.values()) {
-      if (rel.subject === id || rel.object === id) {
-        this.relationshipsMap.delete(relationshipKey(rel));
-      }
+  /** Register an agent entity, ensuring thread safety via Mutex. */
+  async registerAgentEntity(entity: WorldEntity): Promise<WorldEntity> {
+    const release = await this.mutex.acquire();
+    try {
+      this.entitiesMap.set(entity.id, entity);
+      return entity;
     }
-    return removed;
+    finally { release(); }
   }
 
+  /** Remove an entity and any relationships referencing it. Returns true if present. */
+  removeEntity(id: string): boolean {
+    return this.mutex.run(() => {
+      const removed = this.entitiesMap.delete(id);
+      this.removeOccupanciesFor(id);
+      for (const rel of this.relationshipsMap.values()) {
+        if (rel.subject === id || rel.object === id) {
+          this.relationshipsMap.delete(relationshipKey(rel));
+        }
+      }
+      return removed;
+    });
+  }
+
+  /** Get an entity by ID. */
   getEntity(id: string): WorldEntity | undefined {
     return this.entitiesMap.get(id);
   }
 
+  /** Check if an entity exists. */
   hasEntity(id: string): boolean {
     return this.entitiesMap.has(id);
   }
 
+  /** List all entity IDs. */
   entityIds(): string[] {
     return [...this.entitiesMap.keys()];
   }
 
   /** Add or replace a relationship. */
   addRelationship(rel: Relationship): Relationship {
-    if (!isRelationship(rel)) {
-      throw new Error(`Invalid relationship: ${JSON.stringify(rel)}`);
-    }
-    this.relationshipsMap.set(relationshipKey(rel), rel);
-    return rel;
+    return this.mutex.run(() => {
+      if (!isRelationship(rel)) {
+        throw new Error(`Invalid relationship: ${JSON.stringify(rel)}`);
+      }
+      this.relationshipsMap.set(relationshipKey(rel), rel);
+      return rel;
+    });
   }
 
+  /** Get a relationship by key. */
   getRelationship(relKey: string): Relationship | undefined {
     return this.relationshipsMap.get(relKey);
   }
 
+  /** List all relationships. */
   relationships(): Relationship[] {
     return [...this.relationshipsMap.values()];
   }
 
   /** All relationships touching a given entity (either endpoint). */
 relationshipsFor(...entityIds: string[]): Relationship[] {
-  const result: Relationship[] = [];
-  for (const rel of this.relationshipsMap.values()) {
-    if (entityIds.includes(rel.subject) || entityIds.includes(rel.object)) {
-      result.push(rel);
-    }
+    return this.mutex.run(() => {
+      const result: Relationship[] = [];
+      for (const rel of this.relationshipsMap.values()) {
+        if (entityIds.includes(rel.subject) || entityIds.includes(rel.object)) {
+          result.push(rel);
+        }
+      }
+      return result;
+    });
   }
-  return result;
-}
 
   /** Entities directly referenced by relationships (either endpoint). */
   relatedEntityIds(entityId: string): string[] {
-    const ids = new Set<string>();
-    for (const rel of this.relationshipsFor(entityId)) {
-      ids.add(rel.subject);
-      ids.add(rel.object);
-    }
-    return [...ids];
+    return this.mutex.run(() => {
+      const ids = new Set<string>();
+      for (const rel of this.relationshipsFor(entityId)) {
+        ids.add(rel.subject);
+        ids.add(rel.object);
+      }
+      return [...ids];
+    });
   }
 
   /** Entities within a radius of a position, using bounding-box proximity. */
   entitiesNear(position: Vec3, radius: number): string[] {
-    const result: string[] = [];
-    for (const entity of this.entitiesMap.values()) {
-      if (distVec3(position, entity.position) <= radius) {
-        result.push(entity.id);
+    return this.mutex.run(() => {
+      const result: string[] = [];
+      for (const entity of this.entitiesMap.values()) {
+        if (distVec3(position, entity.position) <= radius) {
+          result.push(entity.id);
+        }
       }
-    }
-    return result;
+      return result;
+    });
   }
 
  
   addOccupancy(occ: Occupies): Occupies {
-    if (!isOccupies(occ)) throw new Error(`Invalid occupancy: ${JSON.stringify(occ)}`);
-    this.occupanciesMap.set(occupancyKey(occ), occ);
-    return occ;
+    return this.mutex.run(() => {
+      if (!isOccupies(occ)) throw new Error(`Invalid occupancy: ${JSON.stringify(occ)}`);
+      this.occupanciesMap.set(occupancyKey(occ), occ);
+      return occ;
+    });
   }
 
   removeOccupancy(subject: string, object: string): boolean {
-    const key = `occupies:${subject}:${object}`;
-    return this.occupanciesMap.delete(key);
+    return this.mutex.run(() => {
+      const key = `occupies:${subject}:${object}`;
+      return this.occupanciesMap.delete(key);
+    });
   }
 
   occupantsInSpace(spaceId: string): Occupies[] {
-    return [...this.occupanciesMap.values()].filter(o => o.object === spaceId);
+    return this.mutex.run(() => {
+      return [...this.occupanciesMap.values()].filter(o => o.object === spaceId);
+    });
   }
 
   spaceOfEntity(entityId: string): Occupies | undefined {
-    return [...this.occupanciesMap.values()].find(o => o.subject === entityId);
+    return this.mutex.run(() => {
+      return [...this.occupanciesMap.values()].find(o => o.subject === entityId);
+    });
   }
 
   removeOccupanciesFor(entityId: string): void {
-    for (const [k, o] of this.occupanciesMap.entries()) {
-    if (o.subject === entityId || o.object === entityId) this.occupanciesMap.delete(k);
-    }
+    return this.mutex.run(() => {
+      for (const [k, o] of this.occupanciesMap.entries()) {
+        if (o.subject === entityId || o.object === entityId) this.occupanciesMap.delete(k);
+      }
+    });
   }
 
   clearOccupancies(): void {
-    this.occupanciesMap.clear();
+    return this.mutex.run(() => {
+      this.occupanciesMap.clear();
+    });
   }
 
   /** Remove all entities and relationships. */
   clear(): void {
-    this.entitiesMap.clear();
-    this.relationshipsMap.clear();
-    this.occupanciesMap.clear();
+    return this.mutex.run(() => {
+      this.entitiesMap.clear();
+      this.relationshipsMap.clear();
+      this.occupanciesMap.clear();
+    });
   }
   
   occupancies(): Occupies[] { return [...this.occupanciesMap.values()]; }

@@ -3,11 +3,12 @@ import { WorldModel } from '../src/world/WorldModel';
 import { vec3, vec3FromLike, addVec3, subVec3, distVec3, boundingBoxFromCenterSize, defaultRotation } from '../src/world/WorldModel';
 import { Relationship, isRelationship, relationshipKey } from '../src/world/Relationships';
 import { bootstrapWorld } from '../src/world/bootstrap';
+import { Mutex } from '../src/utils/Mutex'; // <-- Import Mutex
 
 describe('WorldModel', () => {
-  it('registers and retrieves entities', () => {
+  it('registers and retrieves entities', async () => { // <-- Make async
     const world = new WorldModel();
-    const entity = world.registerEntity({
+    const entity = await world.registerEntity({
       id: 'a',
       name: 'Alpha',
       type: 'artifact',
@@ -25,15 +26,15 @@ describe('WorldModel', () => {
     expect(world.size).toBe(1);
   });
 
-  it('removes an entity and its relationships', () => {
+  it('removes an entity and its relationships', async () => { // <-- Make async
     const world = new WorldModel();
-    world.registerEntity({
+    await world.registerEntity({
       id: 'a', name: 'A', type: 'place', position: vec3(0, 0, 0),
       rotation: defaultRotation(), bounds: boundingBoxFromCenterSize(vec3(0, 0, 0), vec3(1, 1, 1)),
       properties: {}, capabilities: [],
     });
-    world.addRelationship({ kind: 'contains', subject: 'a', object: 'b' });
-    expect(world.removeEntity('a')).toBe(true);
+    await world.addRelationship({ kind: 'contains', subject: 'a', object: 'b' });
+    expect(await world.removeEntity('a')).toBe(true);
     expect(world.hasEntity('a')).toBe(false);
     expect(world.relationshipsFor('a')).toHaveLength(0);
   });
@@ -42,42 +43,38 @@ describe('WorldModel', () => {
     const world = new WorldModel();
 
     expect(() =>
-      world.addRelationship({
-        kind: 'notAKind' as any,   // <-- cast to any
-        subject: 'a',
-        object: 'b',
-      })
+      world.addRelationship({ kind: 'notAKind' as any, subject: 'a', object: 'b' })
     ).toThrow();
 
     // 2️⃣ Invalid object type – should throw
     expect(() => world.addRelationship({
-      kind: 'contains' as any,   // ✅ valid kind
+      kind: 'contains' as any,
       subject: 'a',
-      object: 5 as any,          // ❌ object must be a string id
+      object: 5 as any,
     })).toThrow();
   });
 
-  it('computes relationships for an entity and related ids', () => {
+  it('computes relationships for an entity and related ids', async () => { // <-- Make async
     const world = new WorldModel();
-    world.registerEntity({ id: 'a', name: 'A', type: 'place', position: vec3(0, 0, 0), rotation: defaultRotation(), bounds: boundingBoxFromCenterSize(vec3(0, 0, 0), vec3(1, 1, 1)), properties: {}, capabilities: [] });
-    world.registerEntity({ id: 'b', name: 'B', type: 'place', position: vec3(0, 0, 0), rotation: defaultRotation(), bounds: boundingBoxFromCenterSize(vec3(0, 0, 0), vec3(1, 1, 1)), properties: {}, capabilities: [] });
-    world.addRelationship({ kind: 'adjacentTo', subject: 'a', object: 'b' });
-    expect(world.relationshipsFor('a')).toHaveLength(1);
-    expect(world.relatedEntityIds('a').sort()).toEqual(['a', 'b']);
+    await world.registerEntity({ id: 'a', name: 'A', type: 'place', position: vec3(0, 0, 0), rotation: defaultRotation(), bounds: boundingBoxFromCenterSize(vec3(0, 0, 0), vec3(1, 1, 1)), properties: {}, capabilities: [] });
+    await world.registerEntity({ id: 'b', name: 'B', type: 'place', position: vec3(0, 0, 0), rotation: defaultRotation(), bounds: boundingBoxFromCenterSize(vec3(0, 0, 0), vec3(1, 1, 1)), properties: {}, capabilities: [] });
+    await world.addRelationship({ kind: 'adjacentTo', subject: 'a', object: 'b' });
+    expect(await world.relationshipsFor('a')).toHaveLength(1);
+    expect(await world.relatedEntityIds('a').sort()).toEqual(['a', 'b']);
   });
 
-  it('finds entities near a position', () => {
+  it('finds entities near a position', async () => { // <-- Make async
     const world = new WorldModel();
-    world.registerEntity({ id: 'near', name: 'Near', type: 'place', position: vec3(0, 0, 0), rotation: defaultRotation(), bounds: boundingBoxFromCenterSize(vec3(0, 0, 0), vec3(1, 1, 1)), properties: {}, capabilities: [] });
-    world.registerEntity({ id: 'far', name: 'Far', type: 'place', position: vec3(100, 0, 0), rotation: defaultRotation(), bounds: boundingBoxFromCenterSize(vec3(100, 0, 0), vec3(1, 1, 1)), properties: {}, capabilities: [] });
-    expect(world.entitiesNear(vec3(0, 0, 0), 10)).toEqual(['near']);
+    await world.registerEntity({ id: 'near', name: 'Near', type: 'place', position: vec3(0, 0, 0), rotation: defaultRotation(), bounds: boundingBoxFromCenterSize(vec3(0, 0, 0), vec3(1, 1, 1)), properties: {}, capabilities: [] });
+    await world.registerEntity({ id: 'far', name: 'Far', type: 'place', position: vec3(100, 0, 0), rotation: defaultRotation(), bounds: boundingBoxFromCenterSize(vec3(100, 0, 0), vec3(1, 1, 1)), properties: {}, capabilities: [] });
+    expect(await world.entitiesNear(vec3(0, 0, 0), 10)).toEqual(['near']);
   });
 
-  it('clears all state', () => {
+  it('clears all state', async () => { // <-- Make async
     const world = new WorldModel();
-    world.registerEntity({ id: 'a', name: 'A', type: 'place', position: vec3(0, 0, 0), rotation: defaultRotation(), bounds: boundingBoxFromCenterSize(vec3(0, 0, 0), vec3(1, 1, 1)), properties: {}, capabilities: [] });
-    world.clear();
-    expect(world.occupancySize()).toBe(0);
+    await world.registerEntity({ id: 'a', name: 'A', type: 'place', position: vec3(0, 0, 0), rotation: defaultRotation(), bounds: boundingBoxFromCenterSize(vec3(0, 0, 0), vec3(1, 1, 1)), properties: {}, capabilities: [] });
+    await world.clear();
+    expect(await world.occupancySize()).toBe(0);
   });
 });
 
@@ -101,15 +98,15 @@ describe('Relationships', () => {
 });
 
 describe('bootstrapWorld', () => {
-  it('populates a place, artifacts, and a light', () => {
-    const { world, entityIds } = bootstrapWorld({ worldId: 'w' });
+  it('populates a place, artifacts, and a light', async () => { // <-- Make async
+    const { world, entityIds } = await bootstrapWorld({ worldId: 'w', mutex: new Mutex() });
     expect(world.size).toBe(5);
     expect(entityIds).toEqual(['garden', 'floating-lantern', 'bench', 'statue', 'lantern-light']);
     expect(world.getEntity('garden')?.type).toBe('place');
     expect(world.getEntity('floating-lantern')?.capabilities).toContain('grabbable');
     expect(world.getEntity('lantern-light')?.type).toBe('lighting');
     // relationships were populated
-    expect(world.relationshipsFor('garden').length).toBeGreaterThan(0);
+    expect(await world.relationshipsFor('garden')).toHaveLength(2);
   });
 });
 

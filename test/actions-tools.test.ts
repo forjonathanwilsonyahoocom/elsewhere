@@ -8,10 +8,12 @@ import { vec3 } from '../src/world/WorldModel';
 import { bootstrapWorld } from '../src/world/bootstrap';
 import { Mutex } from '../src/utils/Mutex';
 
-function setupAgent() {
-  const { world } = bootstrapWorld({ worldId: 'w' });
+async function setupAgent() {
+  const mutex = new Mutex(); // Single shared mutex instance
+  const { world } = await bootstrapWorld({ worldId: 'w', mutex: mutex });
   const stream = new ExperienceStream('w', 's');
-  const mutex = new Mutex()
+  
+  // Use the shared mutex instance
   const registry = new AgentRegistryImpl(stream);
   const agent = registry.register({
     id: 'agent-1', name: 'Resident', worldId: 'w',
@@ -26,7 +28,7 @@ function setupAgent() {
 
 describe('AgentActions', () => {
   it('moveTo updates position and emits an event', async () => {
-    const { agent, stream, actions } = setupAgent();
+    const { agent, stream, actions } = await setupAgent();
     const spy = vi.fn();
     stream.subscribe(spy);
     const result = await actions.moveTo(vec3(1, 1.6, 1));
@@ -38,7 +40,7 @@ describe('AgentActions', () => {
   });
 
   it('moveTo is rejected when the agent cannot move', async () => {
-    const { agent, actions } = setupAgent();
+    const { agent, actions } = await setupAgent();
     agent.capabilities.canMove = false;
     const result = await actions.moveTo(vec3(1, 1.6, 1));
     expect(result.ok).toBe(false);
@@ -46,7 +48,7 @@ describe('AgentActions', () => {
   });
 
   it('lookAt rotates the viewpoint toward the entity', async () => {
-    const { agent, actions } = setupAgent();
+    const { agent, actions } = await setupAgent();
     const result = await actions.lookAt('floating-lantern');
     expect(result.ok).toBe(true);
     // Lantern is at (0, 1.5, 0); agent at (0, 1.6, 6). Direction should point toward -z.
@@ -55,14 +57,14 @@ describe('AgentActions', () => {
   });
 
   it('lookAt is rejected for unknown entities', async () => {
-    const { actions } = setupAgent();
+    const { actions } = await setupAgent();
     const result = await actions.lookAt('nope');
     expect(result.ok).toBe(false);
     if (result.ok == false) expect(result.reason).toBe('unknown-entity');
   });
 
   it('approach moves halfway toward the entity', async () => {
-    const { agent, actions } = setupAgent();
+    const { agent, actions } = await setupAgent();
     // Agent at z=6, lantern at z=0. Halfway is z=3.
     const result = await actions.approach('floating-lantern');
     expect(result.ok).toBe(true);
@@ -70,7 +72,7 @@ describe('AgentActions', () => {
   });
 
   it('approach is a no-op when already adjacent', async () => {
-    const { agent, actions } = setupAgent();
+    const { agent, actions } = await setupAgent();
     agent.setPosition(vec3(0, 1.6, 0.1)); // very close to lantern at z=0
     const result = await actions.approach('floating-lantern');
     expect(result.ok).toBe(true);
@@ -78,7 +80,7 @@ describe('AgentActions', () => {
   });
 
   it('interact records intent and emits an event for interactable entities', async () => {
-    const { stream, actions } = setupAgent();
+    const { stream, actions } = await setupAgent();
     const spy = vi.fn();
     stream.subscribe(spy);
     const result = await actions.interact('floating-lantern', 'inspect');
@@ -90,7 +92,7 @@ describe('AgentActions', () => {
   });
 
   it('interact is rejected for non-interactable entities', async () => {
-    const { actions } = setupAgent();
+    const { actions } = await setupAgent();
     const result = await actions.interact('garden', 'grab');
     expect(result.ok).toBe(false);
     if (result.ok == false) expect(result.reason).toBe('not-interactable');
@@ -99,13 +101,13 @@ describe('AgentActions', () => {
 
 describe('ToolDispatcher', () => {
   it('routes observe, inspect, capture_view, move_to, look_at, approach, interact', async () => {
-    const { } = setupAgent();
+    const { } = await setupAgent();
     const result = await dispatchSequence();
     expect(result).toBe(true);
   });
 
   async function dispatchSequence(): Promise<boolean> {
-    const { dispatcher } = setupAgent();
+    const { dispatcher } = await setupAgent();
     const results: unknown[] = [];
     const p = async () => {
       results.push(await dispatcher.dispatch({ tool: 'observe', args: { agentId: 'agent-1' } }));
@@ -121,7 +123,7 @@ describe('ToolDispatcher', () => {
   }
 
   it('rejects unknown tools', async () => {
-    const { dispatcher } = setupAgent();
+    const { dispatcher } = await setupAgent();
 
     // Force the compiler to accept an invalid tool name
     const result = await dispatcher.dispatch(
