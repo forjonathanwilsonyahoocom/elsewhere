@@ -1,5 +1,6 @@
 import { AgentImpl, AgentOptions, createAgent } from './Agent';
 import { ExperienceStream } from '../events/ExperienceStream';
+import { WorldModel } from '../world/WorldModel';
 
 export interface AgentRegistry {
   register(options: AgentOptions): AgentImpl;
@@ -31,7 +32,7 @@ export class AgentRegistryImpl implements AgentRegistry {
       }
     }
     // Emit agent-created event
-    this.stream?.emitActor('agent', agent.id, 'agent-created', undefined, { name: agent.name });
+    this.stream?.emitActor('agent', agent.id, 'agent-registered', undefined, { name: agent.name });
     return agent;
   }
 

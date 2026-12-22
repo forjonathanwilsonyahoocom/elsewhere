@@ -54,8 +54,6 @@ describe('Concurrent sessions', async () => {
 
     // final position should be one of the two (mutex ensures no race)
     const finalPos = registry.get('a1')!.position;
-
-    console.log(finalPos)
     const ok1 = finalPos.x === 5 && finalPos.z === 5;
     const ok2 = finalPos.x === -5 && finalPos.z === -5;
     expect(ok1 || ok2).toBe(true);

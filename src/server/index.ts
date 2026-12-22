@@ -1,6 +1,5 @@
 import Fastify, { FastifyInstance } from 'fastify';
 import { v4 as uuidv4 } from 'uuid';
-import { bootstrapWorld } from '../world/bootstrap';
 import { AgentRegistry, createAgentRegistry } from '../agent/AgentRegistry';
 import { AgentActions } from '../agent/Actions';
 import { ExperienceStream } from '../events/ExperienceStream';
@@ -9,6 +8,7 @@ import { WorldModel } from '../world/WorldModel';
 import { Mutex } from '../utils/Mutex';
 import { SemanticPerception } from '../agent/Perception';
 import { AgentOptions } from '../agent/Agent';
+import { Universe } from '../universe/Universe';
 
 // In-memory session store
 interface Session {
@@ -24,6 +24,8 @@ const sessions = new Map<string, Session>();
 export const registry: AgentRegistry = createAgentRegistry(); // global registry for agents
 
 export const server: FastifyInstance = Fastify({ logger: false });
+
+const universe = new Universe();
 
 /**
  * POST /agents
@@ -43,7 +45,7 @@ server.post('/agents', async (req, reply) => {
   // Build a minimal spec – the registry will fill defaults
   const spec: AgentOptions = {
     id: uuidv4(),
-    worldId: worldId ?? 'w',
+    worldId: worldId ?? 'default',
     name: name ?? `Agent-${uuidv4().slice(0, 6)}`,
     capabilities: capabilities ?? { canMove: true, canLook: true, canInteract: true, canObserve: true },
     // Other fields are optional and get defaulted by `createAgentRegistry`
@@ -80,8 +82,8 @@ server.post('/sessions', async (req, reply) => {
     return;
   }
   const wid = worldId ?? 'default';
-  const { world } = bootstrapWorld({ worldId: wid });
-  const stream = new ExperienceStream(wid, undefined);
+  const world = universe.getWorld(wid);
+  const stream = universe.getStream(wid);
   const mutex = new Mutex();
   // Import real AgentActions for proper behavior
   const actions = new AgentActions(mutex, agent, world, stream);

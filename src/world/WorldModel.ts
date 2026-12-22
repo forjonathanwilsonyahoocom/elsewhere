@@ -216,6 +216,7 @@ relationshipsFor(...entityIds: string[]): Relationship[] {
     return result;
   }
 
+  
  
   addOccupancy(occ: Occupies): Occupies {
     this.occupanciesMap.set(occupancyKey(occ), occ);

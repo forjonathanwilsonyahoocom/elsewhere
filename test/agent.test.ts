@@ -68,8 +68,9 @@ describe('AgentRegistry', () => {
     registry.register({ id: 'a', name: 'A', worldId: 'w' });
     const agent = registry.get('a')!;
     agent.setState('moving');
-    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy).toHaveBeenCalledTimes(2);
     expect(spy.mock.calls[0][0].kind).toBe('agent-created');
+    expect(spy.mock.calls[1][0].kind).toBe('agent-registered');
   });
 });
 
