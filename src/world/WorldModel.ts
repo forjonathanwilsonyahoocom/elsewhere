@@ -1,3 +1,4 @@
+import type { AgentImpl } from '../agent/Agent';
 import { Relationship, isRelationship, relationshipKey } from './Relationships';
 import { Occupies, occupancyKey, isOccupies } from './Occupancy';
 
@@ -118,6 +119,30 @@ export class WorldModel {
     return entity;
   }
 
+  /**
+   * Helper to register an agent as a WorldEntity and add a default occupancy.
+   * The agent is represented as a type 'agent' with minimal bounds.
+   */
+  registerAgentEntity(agent: AgentImpl): WorldEntity {
+    const entity: WorldEntity = {
+      id: agent.id,
+      name: agent.name,
+      type: 'agent',
+      position: agent.position,
+      rotation: agent.rotation,
+      bounds: boundingBoxFromCenterSize(agent.position, vec3(0.5, 1.8, 0.5)),
+      properties: {},
+      capabilities: [],
+    };
+    this.registerEntity(entity);
+    // Default occupancy in the 'garden' space if present
+    const defaultSpace = this.getEntity('garden');
+    if (defaultSpace) {
+      this.addOccupancy({ kind: 'occupies', subject: agent.id, object: 'garden' });
+    }
+    return entity;
+  }
+
   /** Remove an entity and any relationships referencing it. Returns true if present. */
   removeEntity(id: string): boolean {
     const removed = this.entitiesMap.delete(id);
@@ -191,9 +216,9 @@ relationshipsFor(...entityIds: string[]): Relationship[] {
     return result;
   }
 
+  
  
   addOccupancy(occ: Occupies): Occupies {
-    if (!isOccupies(occ)) throw new Error(`Invalid occupancy: ${JSON.stringify(occ)}`);
     this.occupanciesMap.set(occupancyKey(occ), occ);
     return occ;
   }
