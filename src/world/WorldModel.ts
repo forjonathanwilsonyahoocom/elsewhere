@@ -78,6 +78,7 @@ export interface WorldEntity {
   capabilities: string[]; // e.g. ['movable', 'inspectable', 'grabbable']
 }
 
+
 export function boundingBoxFromCenterSize(center: Vec3, size: Vec3): BoundingBox {
   return {
     min: { x: center.x - size.x / 2, y: center.y - size.y / 2, z: center.z - size.z / 2 },
@@ -113,7 +114,52 @@ export class WorldModel {
     this.worldId = worldId ?? uuidv7();
   }
 
-  /** Register or replace an entity. Returns the stored entity. */
+   /** The id of the WorldEntity place that should be used as the world’s “entrance” */
+  private defaultEntranceId: string | undefined;
+
+  /**
+   * Marks a place entity as the world’s default entrance.
+   *
+   * @param entityId - The id of the entity that should become the entrance.
+   * @throws Error if the entity does not exist or is not of type 'place'.
+   */
+  setDefaultEntrance(entityId: string): void {
+    const entity = this.getEntity(entityId);
+    if (!entity) {
+      throw new Error(`Cannot set default entrance: entity ${entityId} not found`);
+    }
+    if (entity.type !== 'place') {
+      throw new Error(
+        `Cannot set default entrance: entity ${entityId} is type '${entity.type}', expected 'place'`
+      );
+    }
+    this.defaultEntranceId = entityId;
+  }
+
+  /**
+   * Returns the id of the default entrance.
+   *
+   * If an entrance hasn't been set explicitly, we lazily look for the
+   * first entity of type 'place'. If no place exists we throw an error.
+   */
+  getDefaultEntranceId(): string {
+    if (this.defaultEntranceId) {
+      return this.defaultEntranceId;
+    }
+
+    // No explicit entrance – search for the first place in the world.
+    for (const entity of this.entitiesMap.values()) {
+      if (entity.type === 'place') {
+        this.defaultEntranceId = entity.id;
+        return this.defaultEntranceId;
+      }
+    }
+
+    // Nothing found – the world is invalid without a place.
+    throw new Error('No default entrance could be determined: the world contains no entities of type "place".');
+  }
+
+ /** Register or replace an entity. Returns the stored entity. */
   registerEntity(entity: WorldEntity): WorldEntity {
     this.entitiesMap.set(entity.id, entity);
     return entity;
@@ -136,9 +182,9 @@ export class WorldModel {
     };
     this.registerEntity(entity);
     // Default occupancy in the 'garden' space if present
-    const defaultSpace = this.getEntity('garden');
+    const defaultSpace = this.getEntity(this.getDefaultEntranceId());
     if (defaultSpace) {
-      this.addOccupancy({ kind: 'occupies', subject: agent.id, object: 'garden' });
+      this.addOccupancy({ kind: 'occupies', subject: agent.id, object: defaultSpace.id });
     }
     return entity;
   }

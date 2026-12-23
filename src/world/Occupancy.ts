@@ -3,7 +3,7 @@ import { Vec3, Quat } from './WorldModel';
 export interface Occupies {
   kind: 'occupies';
   subject: string; // entity id that occupies
-  object: string; // space id
+  object: string; // entity id being occupied
   position?: Vec3;
   rotation?: Quat;
 }

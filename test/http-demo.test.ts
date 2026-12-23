@@ -14,25 +14,27 @@ describe('http integration', () => {
     serverInfo = await startServer();          // returns { server, url, port }
     const { url } = serverInfo;
 
-    // --- create a test agent -----------------------------------------
-    const createAgentRes = await fetch(`${url}/agents`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: 'alice' }),
-    });
-
-    const agentJson = (await createAgentRes.json()) as { id: string };
-    const agentId = agentJson.id;
     // --- create a test session ----------------------------------------
     const createRes = await fetch(`${url}/sessions`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ agentId: agentId }),
+      body: JSON.stringify({}),
     });
 
     const json = (await createRes.json()) as { sessionId: string };
     sessionId = json.sessionId;
     expect(sessionId).toBeTruthy();
+
+    // --- create a test agent -----------------------------------------
+    const createAgentRes = await fetch(`${url}/agents/${sessionId}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'alice' }),
+    });
+
+    const agentJson = (await createAgentRes.json()) as { name: string };
+    const agentName = agentJson.name;
+    expect(agentName).toBe('alice');
   }, 30000);
 
   afterAll(() => {
@@ -63,7 +65,7 @@ describe('http integration', () => {
     expect(inspect).toContain('position');
 
     const inspectObj = JSON.parse(inspect);
-    const floatingLanternPos = inspectObj.result.entity.position; 
+    const floatingLanternPos = inspectObj.result.entity.position;
 
 
     // 2. Move to an entity
@@ -98,6 +100,8 @@ describe('http integration', () => {
     }).then(r => r.text());
     expect(interact).toContain('Intent recorded: grab Floating Lantern.');
 
-    
+
   });
 });
+
+

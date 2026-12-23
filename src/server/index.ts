@@ -3,11 +3,11 @@ import { v4 as uuidv4 } from 'uuid';
 import { AgentRegistry, createAgentRegistry } from '../agent/AgentRegistry';
 import { AgentActions } from '../agent/Actions';
 import { ExperienceStream } from '../events/ExperienceStream';
-import { createToolDispatcher } from '../agent/tools';
+import { AgentToolDispatcher, createToolDispatcher } from '../agent/tools';
 import { WorldModel } from '../world/WorldModel';
 import { Mutex } from '../utils/Mutex';
 import { SemanticPerception } from '../agent/Perception';
-import { AgentOptions } from '../agent/Agent';
+import { Agent, AgentOptions } from '../agent/Agent';
 import { Universe } from '../universe/Universe';
 
 // In-memory session store
@@ -17,42 +17,63 @@ interface Session {
   worldId: string;
   world: WorldModel;
   stream: ExperienceStream;
-  dispatcher: ReturnType<typeof createToolDispatcher>;
+  dispatcher: AgentToolDispatcher | null;
 }
 
 const sessions = new Map<string, Session>();
-export const registry: AgentRegistry = createAgentRegistry(); // global registry for agents
+export const agentRegistry: AgentRegistry = createAgentRegistry(); // global registry for agents
 
 export const server: FastifyInstance = Fastify({ logger: false });
 
 const universe = new Universe();
 
-/**
- * POST /agents
- *
- * Body:
- *   {
- *     name: string,            // optional; defaults to a UUID‑derived name
- *     capabilities?: string[], // optional; defaults to ['movable','inspectable']
- *   }
- *
- * Response:
- *   { id: string, name: string, capabilities: string[] }
- */
-server.post('/agents', async (req, reply) => {
-  const { name, capabilities, worldId } = req.body as Partial<AgentOptions>;
+//add agent on session id
+server.post('/agents/:sessionId', async (req, reply) => {
+  const { sessionId } = req.params as { sessionId: string };
+  const { name, capabilities, worldId, id } = req.body as Partial<AgentOptions>;
 
-  // Build a minimal spec – the registry will fill defaults
-  const spec: AgentOptions = {
-    id: uuidv4(),
-    worldId: worldId ?? 'default',
-    name: name ?? `Agent-${uuidv4().slice(0, 6)}`,
-    capabilities: capabilities ?? { canMove: true, canLook: true, canInteract: true, canObserve: true },
-    // Other fields are optional and get defaulted by `createAgentRegistry`
-  };
+  const session = sessions.get(sessionId);
 
-  // Register and return
-  const agent = registry.register(spec);
+  if (!session) {
+    reply.status(404).send({ error: 'session not found' });
+    return;
+  }
+  let agent: Agent | undefined
+  if (session.agentId == "unassigned") {
+
+    if (id) {
+      agent = agentRegistry.get(id)
+    }
+
+    if (!agent) {
+
+      const spec: AgentOptions = {
+        id: `agent-${name}-${uuidv4()}`,
+        worldId: worldId ?? 'default',
+        name: name ?? `Agent-${uuidv4().slice(0, 6)}`,
+        capabilities: capabilities ?? { canMove: true, canLook: true, canInteract: true, canObserve: true },
+        sessionId: sessionId
+        // Other fields are optional and get defaulted by `createAgentRegistry`
+      };
+      // Register and return
+      agent = agentRegistry.register(spec);
+      session.world.registerAgentEntity(agent)
+
+    }
+    const mutex = new Mutex();
+    // Import real AgentActions for proper behavior
+    const actions = new AgentActions(mutex, agent, session.world, session.stream);
+    const perceptions = new SemanticPerception(session.world, session.stream)
+    const dispatcher = createToolDispatcher(agent, perceptions, actions);
+    session.dispatcher = dispatcher
+    session.agentId = agent.id
+  } else {
+    agent = agentRegistry.get(session.agentId)
+    if (!agent) {
+      reply.status(404).send({ error: 'session bound to non registered agent' });
+      return;
+    }
+  }
 
   reply.send({
     id: agent.id,
@@ -65,32 +86,20 @@ server.post('/agents', async (req, reply) => {
 
 // List agents
 server.get('/agents', async (_req, reply) => {
-  reply.send({ agents: registry.agentIds() });
+  reply.send({ agents: agentRegistry.agentIds() });
 });
 
 // Create session
 server.post('/sessions', async (req, reply) => {
-  const { agentId, worldId } = req.body as { agentId?: string; worldId?: string };
+  const { worldId } = req.body as { worldId?: string };
 
-  if (!agentId) {
-    reply.status(400).send({ error: 'agentId required' });
-    return;
-  }
-  const agent = registry.get(agentId);
-  if (!agent) {
-    reply.status(404).send({ error: 'agent not found' });
-    return;
-  }
+
   const wid = worldId ?? 'default';
   const world = universe.getWorld(wid);
   const stream = universe.getStream(wid);
-  const mutex = new Mutex();
-  // Import real AgentActions for proper behavior
-  const actions = new AgentActions(mutex, agent, world, stream);
-  const perceptions = new SemanticPerception(world, stream)
-  const dispatcher = createToolDispatcher(agent, perceptions, actions);
+
   const sid = uuidv4();
-  const session: Session = { id: sid, agentId, worldId: wid, world, stream, dispatcher };
+  const session: Session = { id: sid, agentId: "unassigned", worldId: wid, world, stream, dispatcher: null };
   sessions.set(sid, session);
   reply.send({ sessionId: sid });
 });
@@ -104,6 +113,10 @@ server.post('/sessions/:sessionId/tool-calls', async (req, reply) => {
     return;
   }
   const call = req.body as any;
+  if (!session.dispatcher) {
+    reply.status(404).send({ error: 'no tool dispatcher found, you need to register an agent for this session' });
+    return
+  }
   const result = await session.dispatcher.dispatch(call);  // ← await!
   reply.send(result);
 });
@@ -123,7 +136,7 @@ server.get('/sessions/:sessionId/events', async (req, reply) => {
   });
   const handler = (event: any) => {
     const data = JSON.stringify(event);
-    
+
     reply.raw.write(`data: ${data}\n\n`);
   };
   const unsub = session.stream.subscribe(handler);
