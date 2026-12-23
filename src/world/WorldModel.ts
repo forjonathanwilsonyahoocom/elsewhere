@@ -181,7 +181,7 @@ export class WorldModel {
       capabilities: [],
     };
     this.registerEntity(entity);
-    // Default occupancy in the 'garden' space if present
+    // Default occupancy in the getDefaultEntranceId 
     const defaultSpace = this.getEntity(this.getDefaultEntranceId());
     if (defaultSpace) {
       this.addOccupancy({ kind: 'occupies', subject: agent.id, object: defaultSpace.id });

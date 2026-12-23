@@ -26,9 +26,9 @@ export class AgentRegistryImpl implements AgentRegistry {
     this.world?.registerAgentEntity(agent);
     // Add default occupancy relation if world has default space
     if (this.world) {
-      const defaultSpace = this.world.getEntity('garden');
+      const defaultSpace = this.world.getDefaultEntranceId();
       if (defaultSpace) {
-        this.world.addOccupancy({ kind: 'occupies', subject: agent.id, object: 'garden' });
+        this.world.addOccupancy({ kind: 'occupies', subject: agent.id, object: defaultSpace });
       }
     }
     // Emit agent-registered event
