@@ -31,7 +31,7 @@ export class AgentRegistryImpl implements AgentRegistry {
         this.world.addOccupancy({ kind: 'occupies', subject: agent.id, object: 'garden' });
       }
     }
-    // Emit agent-created event
+    // Emit agent-registered event
     this.stream?.emitActor('agent', agent.id, 'agent-registered', undefined, { name: agent.name });
     return agent;
   }
