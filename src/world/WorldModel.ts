@@ -1,6 +1,9 @@
-import { AgentRegistryImpl } from '../agent/AgentRegistry';
+import * as THREE from 'three';
+import { AgentImpl } from '../agent/Agent';
+import { ExperienceStream } from '../events/ExperienceStream';
+import { AgentRegistry, createAgentRegistry } from '../agent/AgentRegistry';
 import { Relationship, isRelationship, relationshipKey } from './Relationships';
-import { Occupies, occupancyKey, isOccupies } from './Occupancy';
+import { Occupies, occupancyKey } from './Occupancy';
 
 import { v7 as uuidv7 } from 'uuid';
 /**
@@ -49,9 +52,6 @@ export function distVec3(a: Vec3, b: Vec3): number {
   const dz = a.z - b.z;
   return Math.sqrt(dx * dx + dy * dy + dz * dz);
 }
-
-import * as THREE from 'three';
-// ... (rest of imports)
 
 export function quatFromVec3(v: Vec3): Quat {
   const { x, y, z } = v;
@@ -103,27 +103,28 @@ export function defaultRotation(): Quat {
  * capabilities, and relationships. It intentionally holds NO Three.js objects.
  */
 export class WorldModel {
-  private agentRegistry?: import('../agent/AgentRegistry').AgentRegistryImpl;
-  getAgentRegistry(stream?: ExperienceStream): AgentRegistry {
-    if (!this.agentRegistry) {
-      this.agentRegistry = new AgentRegistryImpl(stream, this);
-    }
-    return this.agentRegistry;
-  }
+  private agentRegistry: AgentRegistry;
+
   
+   /** The id of the WorldEntity place that should be used as the world’s “entrance” */
+  private defaultEntranceId: string | undefined;
   /** A stable identifier for this world instance */
   readonly worldId: string;
   private readonly entitiesMap = new Map<string, WorldEntity>();
   private readonly relationshipsMap = new Map<string, Relationship>();
   private readonly occupanciesMap = new Map<string, Occupies>();
 
-  constructor(worldId?: string) {
+  constructor(worldId?: string, stream?: ExperienceStream) {
     // if caller didn't supply an ID, generate a UUID‑7
     this.worldId = worldId ?? uuidv7();
+    this.agentRegistry = createAgentRegistry(stream);
   }
 
-   /** The id of the WorldEntity place that should be used as the world’s “entrance” */
-  private defaultEntranceId: string | undefined;
+
+  getAgentRegistry(): AgentRegistry {
+    return this.agentRegistry;
+  }
+  
 
   /**
    * Marks a place entity as the world’s default entrance.

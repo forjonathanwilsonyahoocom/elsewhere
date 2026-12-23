@@ -1,6 +1,5 @@
 import Fastify, { FastifyInstance } from 'fastify';
 import { v4 as uuidv4 } from 'uuid';
-import { AgentRegistry } from '../agent/AgentRegistry';
 import { AgentActions } from '../agent/Actions';
 import { ExperienceStream } from '../events/ExperienceStream';
 import { AgentToolDispatcher, createToolDispatcher } from '../agent/tools';
@@ -25,7 +24,7 @@ const sessions = new Map<string, Session>();
 
 export const server: FastifyInstance = Fastify({ logger: false });
 
-const universe = new Universe();
+export const universe = new Universe();
 
 //add agent on session id
 server.post('/agents/:sessionId', async (req, reply) => {
@@ -86,8 +85,28 @@ let agent: Agent | undefined;
 
 
 // List agents
+// Add a new route that returns all worlds and their registered agents
 server.get('/agents', async (_req, reply) => {
-  // agentRegistry.agentIds removed; replaced with session.world.getAgentRegistry()
+  // We need a helper on Universe that gives us all worlds
+  const allWorlds = universe.getAllWorlds(); // ← assume this returns a Map<string, WorldModel>
+
+  const result: Record<string, any> = {};
+
+  for (const [worldId, world] of allWorlds.entries()) {
+    // Grab the registry that owns the agents in this world
+    const registry = world.getAgentRegistry();
+    const agents = registry.agents(); // ← assume this returns an array of Agent
+
+    // Build a lightweight representation of each agent
+    result[worldId] = agents.map((a) => ({
+      id: a.id,
+      name: a.name,
+      capabilities: a.capabilities,
+      state: a.state, // optional, whatever you expose
+    }));
+  }
+
+  reply.send(result);
 });
 
 // Create session

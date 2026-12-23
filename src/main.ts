@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { bootstrapWorld } from './world/bootstrap';
 import { vec3FromThree, vec3ToThree, quatToThree } from './world/registry';
 import { ExperienceStream } from './events/ExperienceStream';
-import { AgentRegistry } from './agent/AgentRegistry';
 import { SemanticPerception } from './agent/Perception';
 import { AgentActions } from './agent/Actions';
 import { SceneGraphImpl, makeBoxMesh } from './scene/scene';
