@@ -18,6 +18,8 @@ import { vec3, quatFromVec3 } from './world/WorldModel';
  * it observe, move, look, interact, and receive events + updated observations.
  */
 
+const universe = new Universe();
+
 export interface ElsewhereHarness {
   /** Run one world tick (sync agent -> scene). */
   tick(): void;
@@ -27,7 +29,7 @@ export interface ElsewhereHarness {
 }
 
 export function createHarness(domElement: HTMLElement): Promise<ElsewhereHarness> {
-  const { world } = universe.getWorld('elsewhere-1');
+  const world = universe.getWorld('elsewhere-1');
 
   const stream = new ExperienceStream('elsewhere-1', 'demo-session');
   const registry = world.getAgentRegistry();

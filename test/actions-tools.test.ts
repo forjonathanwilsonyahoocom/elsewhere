@@ -5,11 +5,13 @@ import { AgentActions } from '../src/agent/Actions';
 import { createToolDispatcher } from '../src/agent/tools';
 import { ExperienceStream } from '../src/events/ExperienceStream';
 import { vec3 } from '../src/world/WorldModel';
-import { Universe } from '../universe/Universe';
+import { Universe } from '../src/universe/Universe';
 import { Mutex } from '../src/utils/Mutex';
 
+const universe = new Universe();
+
 function setupAgent() {
-  const { world } = universe.getWorld('w');
+  const world = universe.getWorld('w');
   const stream = new ExperienceStream('w', 's');
   const mutex = new Mutex()
   const registry = new AgentRegistryImpl(stream);

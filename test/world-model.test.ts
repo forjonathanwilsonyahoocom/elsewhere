@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { WorldModel } from '../src/world/WorldModel';
 import { vec3, vec3FromLike, addVec3, subVec3, distVec3, boundingBoxFromCenterSize, defaultRotation } from '../src/world/WorldModel';
 import { Relationship, isRelationship, relationshipKey } from '../src/world/Relationships';
-import { Universe } from '../universe/Universe';
+import { Universe } from '../src/universe/Universe';
 
 describe('WorldModel', () => {
   it('registers and retrieves entities', () => {
@@ -102,7 +102,9 @@ describe('Relationships', () => {
 
 describe('bootstrapWorld', () => {
   it('populates a place, artifacts, and a light', () => {
-    const { world, entityIds } = universe.getWorld('w');
+    const universe = new Universe()
+    const world = universe.getWorld('w');
+    const entityIds = world.entityIds()
     expect(world.size).toBe(5);
     expect(entityIds).toEqual(['garden', 'floating-lantern', 'bench', 'statue', 'lantern-light']);
     expect(world.getEntity('garden')?.type).toBe('place');
