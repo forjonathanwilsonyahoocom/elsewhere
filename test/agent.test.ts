@@ -78,7 +78,7 @@ describe('end-to-end agent lifecycle', () => {
   it('registers an independent agent in a bootstrapped world', () => {
     const { world } = bootstrapWorld({ worldId: 'w' });
     const stream = new ExperienceStream('w', 's');
-    const registry = createAgentRegistry(stream);
+    const registry = createAgentRegistry(stream, world);
     const agent = registry.register({
       id: 'agent-1', name: 'Resident', worldId: 'w',
       position: vec3(0, 1.6, 6),

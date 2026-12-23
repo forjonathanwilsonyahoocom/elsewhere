@@ -22,15 +22,6 @@ export class AgentRegistryImpl implements AgentRegistry {
   register(options: AgentOptions): AgentImpl {
     const { agent } = createAgent(options, this.stream);
     this.registeredAgents.set(agent.id, agent);
-    // Register agent in world model
-    this.world?.registerAgentEntity(agent);
-    // Add default occupancy relation if world has default space
-    if (this.world) {
-      const defaultSpace = this.world.getDefaultEntranceId();
-      if (defaultSpace) {
-        this.world.addOccupancy({ kind: 'occupies', subject: agent.id, object: defaultSpace });
-      }
-    }
     // Emit agent-registered event
     this.stream?.emitActor('agent', agent.id, 'agent-registered', undefined, { name: agent.name });
     return agent;

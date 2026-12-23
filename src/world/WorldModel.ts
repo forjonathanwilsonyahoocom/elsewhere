@@ -1,4 +1,4 @@
-import type { AgentImpl } from '../agent/Agent';
+import { AgentRegistryImpl } from '../agent/AgentRegistry';
 import { Relationship, isRelationship, relationshipKey } from './Relationships';
 import { Occupies, occupancyKey, isOccupies } from './Occupancy';
 
@@ -102,7 +102,15 @@ export function defaultRotation(): Quat {
  * The semantic world model. It is authoritative for entity identity, meaning,
  * capabilities, and relationships. It intentionally holds NO Three.js objects.
  */
-export class WorldModel {  
+export class WorldModel {
+  private agentRegistry?: import('../agent/AgentRegistry').AgentRegistryImpl;
+  getAgentRegistry(stream?: ExperienceStream): AgentRegistry {
+    if (!this.agentRegistry) {
+      this.agentRegistry = new AgentRegistryImpl(stream, this);
+    }
+    return this.agentRegistry;
+  }
+  
   /** A stable identifier for this world instance */
   readonly worldId: string;
   private readonly entitiesMap = new Map<string, WorldEntity>();

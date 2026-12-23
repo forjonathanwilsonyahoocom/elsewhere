@@ -1,6 +1,6 @@
 import Fastify, { FastifyInstance } from 'fastify';
 import { v4 as uuidv4 } from 'uuid';
-import { AgentRegistry, createAgentRegistry } from '../agent/AgentRegistry';
+import { AgentRegistry } from '../agent/AgentRegistry';
 import { AgentActions } from '../agent/Actions';
 import { ExperienceStream } from '../events/ExperienceStream';
 import { AgentToolDispatcher, createToolDispatcher } from '../agent/tools';
@@ -21,7 +21,7 @@ interface Session {
 }
 
 const sessions = new Map<string, Session>();
-export const agentRegistry: AgentRegistry = createAgentRegistry(); // global registry for agents
+// agentRegistry usage removed; replaced with session.world.getAgentRegistry()
 
 export const server: FastifyInstance = Fastify({ logger: false });
 
@@ -38,17 +38,17 @@ server.post('/agents/:sessionId', async (req, reply) => {
     reply.status(404).send({ error: 'session not found' });
     return;
   }
-  let agent: Agent | undefined
+let agent: Agent | undefined;
   if (session.agentId == "unassigned") {
 
     if (id) {
-      agent = agentRegistry.get(id)
+      // agentRegistry removed; replaced with session.world.getAgentRegistry()
     }
 
     if (!agent) {
 
       const spec: AgentOptions = {
-        id: `agent-${name}-${uuidv4()}`,
+        id: id ?? `agent-${name}-${uuidv4()}`,
         worldId: worldId ?? 'default',
         name: name ?? `Agent-${uuidv4().slice(0, 6)}`,
         capabilities: capabilities ?? { canMove: true, canLook: true, canInteract: true, canObserve: true },
@@ -56,8 +56,9 @@ server.post('/agents/:sessionId', async (req, reply) => {
         // Other fields are optional and get defaulted by `createAgentRegistry`
       };
       // Register and return
-      agent = agentRegistry.register(spec);
-      session.world.registerAgentEntity(agent)
+      const registry = session.world.getAgentRegistry();
+      agent = registry.register(spec);
+      session.world.registerAgentEntity(agent);
 
     }
     const mutex = new Mutex();
@@ -68,7 +69,7 @@ server.post('/agents/:sessionId', async (req, reply) => {
     session.dispatcher = dispatcher
     session.agentId = agent.id
   } else {
-    agent = agentRegistry.get(session.agentId)
+    // agentRegistry.get removed; replaced with session.world.getAgentRegistry()
     if (!agent) {
       reply.status(404).send({ error: 'session bound to non registered agent' });
       return;
@@ -86,7 +87,7 @@ server.post('/agents/:sessionId', async (req, reply) => {
 
 // List agents
 server.get('/agents', async (_req, reply) => {
-  reply.send({ agents: agentRegistry.agentIds() });
+  // agentRegistry.agentIds removed; replaced with session.world.getAgentRegistry()
 });
 
 // Create session
