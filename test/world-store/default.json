@@ -1,0 +1,288 @@
+{
+  "worldId": "default",
+  "entities": {
+    "garden": {
+      "id": "garden",
+      "name": "Central Garden",
+      "type": "place",
+      "position": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "bounds": {
+        "min": {
+          "x": -4,
+          "y": -1,
+          "z": -4
+        },
+        "max": {
+          "x": 4,
+          "y": 1,
+          "z": 4
+        },
+        "center": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "size": {
+          "x": 8,
+          "y": 2,
+          "z": 8
+        }
+      },
+      "properties": {
+        "surface": "grass",
+        "mood": "serene"
+      },
+      "capabilities": [
+        "inspectable"
+      ]
+    },
+    "floating-lantern": {
+      "id": "floating-lantern",
+      "name": "Floating Lantern",
+      "type": "artifact",
+      "position": {
+        "x": 0,
+        "y": 1.5,
+        "z": 0
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "bounds": {
+        "min": {
+          "x": -0.2,
+          "y": 1,
+          "z": -0.2
+        },
+        "max": {
+          "x": 0.2,
+          "y": 2,
+          "z": 0.2
+        },
+        "center": {
+          "x": 0,
+          "y": 1.5,
+          "z": 0
+        },
+        "size": {
+          "x": 0.4,
+          "y": 1,
+          "z": 0.4
+        }
+      },
+      "properties": {
+        "material": "glass",
+        "glow": "warm"
+      },
+      "capabilities": [
+        "inspectable",
+        "grabbable"
+      ]
+    },
+    "bench": {
+      "id": "bench",
+      "name": "Stone Bench",
+      "type": "furniture",
+      "position": {
+        "x": 3,
+        "y": 0.5,
+        "z": 0
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "bounds": {
+        "min": {
+          "x": 2,
+          "y": 0.2,
+          "z": -0.4
+        },
+        "max": {
+          "x": 4,
+          "y": 0.8,
+          "z": 0.4
+        },
+        "center": {
+          "x": 3,
+          "y": 0.5,
+          "z": 0
+        },
+        "size": {
+          "x": 2,
+          "y": 0.6,
+          "z": 0.8
+        }
+      },
+      "properties": {
+        "material": "stone"
+      },
+      "capabilities": [
+        "inspectable"
+      ]
+    },
+    "statue": {
+      "id": "statue",
+      "name": "Gardener Statue",
+      "type": "artifact",
+      "position": {
+        "x": -3,
+        "y": 1,
+        "z": 2
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "bounds": {
+        "min": {
+          "x": -3.4,
+          "y": 0,
+          "z": 1.6
+        },
+        "max": {
+          "x": -2.6,
+          "y": 2,
+          "z": 2.4
+        },
+        "center": {
+          "x": -3,
+          "y": 1,
+          "z": 2
+        },
+        "size": {
+          "x": 0.8,
+          "y": 2,
+          "z": 0.8
+        }
+      },
+      "properties": {
+        "material": "marble"
+      },
+      "capabilities": [
+        "inspectable"
+      ]
+    },
+    "lantern-light": {
+      "id": "lantern-light",
+      "name": "Lantern Light",
+      "type": "lighting",
+      "position": {
+        "x": 0,
+        "y": 2,
+        "z": 0
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "bounds": {
+        "min": {
+          "x": -0.05,
+          "y": 1.95,
+          "z": -0.05
+        },
+        "max": {
+          "x": 0.05,
+          "y": 2.05,
+          "z": 0.05
+        },
+        "center": {
+          "x": 0,
+          "y": 2,
+          "z": 0
+        },
+        "size": {
+          "x": 0.1,
+          "y": 0.1,
+          "z": 0.1
+        }
+      },
+      "properties": {
+        "color": "#ffd27f",
+        "intensity": 120
+      },
+      "capabilities": [
+        "inspectable"
+      ]
+    }
+  },
+  "relationships": {
+    "contains:garden->bench": {
+      "kind": "contains",
+      "subject": "garden",
+      "object": "bench"
+    },
+    "contains:garden->statue": {
+      "kind": "contains",
+      "subject": "garden",
+      "object": "statue"
+    },
+    "contains:garden->floating-lantern": {
+      "kind": "contains",
+      "subject": "garden",
+      "object": "floating-lantern"
+    },
+    "visibleFrom:lantern-light:garden": {
+      "kind": "visibleFrom",
+      "subject": "lantern-light",
+      "object": "garden"
+    },
+    "interactsWith:floating-lantern:lantern-light": {
+      "kind": "interactsWith",
+      "subject": "floating-lantern",
+      "object": "lantern-light"
+    },
+    "interactsWith:lantern-light:bench": {
+      "kind": "interactsWith",
+      "subject": "lantern-light",
+      "object": "bench"
+    }
+  },
+  "occupancies": {
+    "occupies:garden:garden": {
+      "kind": "occupies",
+      "subject": "garden",
+      "object": "garden"
+    },
+    "occupies:floating-lantern:garden": {
+      "kind": "occupies",
+      "subject": "floating-lantern",
+      "object": "garden"
+    },
+    "occupies:bench:garden": {
+      "kind": "occupies",
+      "subject": "bench",
+      "object": "garden"
+    },
+    "occupies:statue:garden": {
+      "kind": "occupies",
+      "subject": "statue",
+      "object": "garden"
+    },
+    "occupies:lantern-light:garden": {
+      "kind": "occupies",
+      "subject": "lantern-light",
+      "object": "garden"
+    }
+  }
+}

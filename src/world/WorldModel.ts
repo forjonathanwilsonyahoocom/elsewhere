@@ -4,6 +4,7 @@ import { ExperienceStream } from '../events/ExperienceStream';
 import { AgentRegistry, createAgentRegistry } from '../agent/AgentRegistry';
 import { Relationship, isRelationship, relationshipKey } from './Relationships';
 import { Occupies, occupancyKey } from './Occupancy';
+import { WorldStore } from './store';
 
 import { v7 as uuidv7 } from 'uuid';
 /**
@@ -314,5 +315,38 @@ relationshipsFor(...entityIds: string[]): Relationship[] {
 
   get size(): number {
     return this.entitiesMap.size;
+  }
+
+  /**
+   * Persist the world's spatial state to a store.
+   *
+   * This is the persistence boundary for milestone 1A.2: the world's entities,
+   * relationships, occupancies, and default entrance are serialized to disk so
+   * they survive runtime termination and can be reconstructed later.
+   */
+  persist(store: WorldStore): void {
+    store.save(this);
+  }
+
+  /**
+   * Reconstruct this world from a store.
+   *
+   * This is how a world is rebuilt after runtime termination. The stored state
+   * is copied into this WorldModel, so the in-memory instance is independent of
+   * the file it was restored from.
+   */
+  restore(store: WorldStore): void {
+    for (const [id, entity] of Object.entries(store.snapshot.entities)) {
+      this.registerEntity(entity);
+    }
+    for (const [key, rel] of Object.entries(store.snapshot.relationships)) {
+      this.addRelationship(rel);
+    }
+    for (const [key, occ] of Object.entries(store.snapshot.occupancies)) {
+      this.addOccupancy(occ);
+    }
+    if (store.snapshot.defaultEntranceId) {
+      this.setDefaultEntrance(store.snapshot.defaultEntranceId);
+    }
   }
 }
