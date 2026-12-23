@@ -53,4 +53,11 @@ export class Universe {
   listWorlds(): string[] {
     return [...this.worlds.keys()];
   }
+
+  /** Return an array of every `WorldModel` registered in this universe */
+  getAllWorlds(): WorldModel[] {
+    // `this.worlds` is a Map<string, { world: WorldModel; stream: ExperienceStream }>
+    // We just need the `world` property from each value.
+    return Array.from(this.worlds.values()).map((entry) => entry.world);
+  }
 }

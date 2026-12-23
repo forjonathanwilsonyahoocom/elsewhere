@@ -1,14 +1,11 @@
 // test/concurrent.test.ts
 import { describe, it, expect } from 'vitest';
-import server from '../src/server/index';
-import { agentRegistry } from '../src/server/index';
-import { bootstrapWorld } from '../src/world/bootstrap';
-
+import server, { universe } from '../src/server/index';
 describe('Concurrent sessions', async () => {
-  // bootstrap once
-  const worldId = 'concurrent';
-  bootstrapWorld({ worldId });
+  
+  const worldId = 'default';
 
+  const world = universe.getWorld(worldId)
   // helper to create a session via the server
   async function createSession(agentId: string) {
     const res = await server.inject({
@@ -57,8 +54,8 @@ describe('Concurrent sessions', async () => {
     expect(body1.ok).toBe(true);
     expect(body2.ok).toBe(true);
 
-    // final position should be one of the two (mutex ensures no race)
-    const finalPos = agentRegistry.get(agent2)!.position;
+    //final position should be one of the two (mutex ensures no race)
+    const finalPos = world.getAgentRegistry().get(agent2)!.position;
     const ok1 = finalPos.x === 5 && finalPos.z === 5;
     const ok2 = finalPos.x === -5 && finalPos.z === -5;
     expect(ok1 || ok2).toBe(true);

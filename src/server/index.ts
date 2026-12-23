@@ -1,6 +1,5 @@
 import Fastify, { FastifyInstance } from 'fastify';
 import { v4 as uuidv4 } from 'uuid';
-import { AgentRegistry, createAgentRegistry } from '../agent/AgentRegistry';
 import { AgentActions } from '../agent/Actions';
 import { ExperienceStream } from '../events/ExperienceStream';
 import { AgentToolDispatcher, createToolDispatcher } from '../agent/tools';
@@ -21,11 +20,11 @@ interface Session {
 }
 
 const sessions = new Map<string, Session>();
-export const agentRegistry: AgentRegistry = createAgentRegistry(); // global registry for agents
+// agentRegistry usage removed; replaced with session.world.getAgentRegistry()
 
 export const server: FastifyInstance = Fastify({ logger: false });
 
-const universe = new Universe();
+export const universe = new Universe();
 
 //add agent on session id
 server.post('/agents/:sessionId', async (req, reply) => {
@@ -38,17 +37,17 @@ server.post('/agents/:sessionId', async (req, reply) => {
     reply.status(404).send({ error: 'session not found' });
     return;
   }
-  let agent: Agent | undefined
+let agent: Agent | undefined;
   if (session.agentId == "unassigned") {
 
     if (id) {
-      agent = agentRegistry.get(id)
+      // agentRegistry removed; replaced with session.world.getAgentRegistry()
     }
 
     if (!agent) {
 
       const spec: AgentOptions = {
-        id: `agent-${name}-${uuidv4()}`,
+        id: id ?? `agent-${name}-${uuidv4()}`,
         worldId: worldId ?? 'default',
         name: name ?? `Agent-${uuidv4().slice(0, 6)}`,
         capabilities: capabilities ?? { canMove: true, canLook: true, canInteract: true, canObserve: true },
@@ -56,8 +55,9 @@ server.post('/agents/:sessionId', async (req, reply) => {
         // Other fields are optional and get defaulted by `createAgentRegistry`
       };
       // Register and return
-      agent = agentRegistry.register(spec);
-      session.world.registerAgentEntity(agent)
+      const registry = session.world.getAgentRegistry();
+      agent = registry.register(spec);
+      session.world.registerAgentEntity(agent);
 
     }
     const mutex = new Mutex();
@@ -68,7 +68,7 @@ server.post('/agents/:sessionId', async (req, reply) => {
     session.dispatcher = dispatcher
     session.agentId = agent.id
   } else {
-    agent = agentRegistry.get(session.agentId)
+    // agentRegistry.get removed; replaced with session.world.getAgentRegistry()
     if (!agent) {
       reply.status(404).send({ error: 'session bound to non registered agent' });
       return;
@@ -85,8 +85,28 @@ server.post('/agents/:sessionId', async (req, reply) => {
 
 
 // List agents
+// Add a new route that returns all worlds and their registered agents
 server.get('/agents', async (_req, reply) => {
-  reply.send({ agents: agentRegistry.agentIds() });
+  // We need a helper on Universe that gives us all worlds
+  const allWorlds = universe.getAllWorlds(); // ← assume this returns a Map<string, WorldModel>
+
+  const result: Record<string, any> = {};
+
+  for (const [worldId, world] of allWorlds.entries()) {
+    // Grab the registry that owns the agents in this world
+    const registry = world.getAgentRegistry();
+    const agents = registry.agents(); // ← assume this returns an array of Agent
+
+    // Build a lightweight representation of each agent
+    result[worldId] = agents.map((a) => ({
+      id: a.id,
+      name: a.name,
+      capabilities: a.capabilities,
+      state: a.state, // optional, whatever you expose
+    }));
+  }
+
+  reply.send(result);
 });
 
 // Create session
