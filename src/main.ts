@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { bootstrapWorld } from './world/bootstrap';
+import { Universe } from './universe/Universe';
 import { vec3FromThree, vec3ToThree, quatToThree } from './world/registry';
 import { ExperienceStream } from './events/ExperienceStream';
 import { SemanticPerception } from './agent/Perception';
@@ -27,7 +27,7 @@ export interface ElsewhereHarness {
 }
 
 export function createHarness(domElement: HTMLElement): Promise<ElsewhereHarness> {
-  const { world } = bootstrapWorld({ worldId: 'elsewhere-1', sessionId: 'demo-session' });
+  const { world } = universe.getWorld('elsewhere-1');
 
   const stream = new ExperienceStream('elsewhere-1', 'demo-session');
   const registry = world.getAgentRegistry();

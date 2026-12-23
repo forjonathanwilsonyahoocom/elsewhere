@@ -1,5 +1,5 @@
 // tools/demo-headless.ts
-import { bootstrapWorld } from '../src/world/bootstrap';
+import { Universe } from '../universe/Universe';
 import { AgentRegistry } from '../src/agent/AgentRegistry';
 import { ExperienceStream } from '../src/events/ExperienceStream';
 import { SemanticPerception } from '../src/agent/Perception';
@@ -9,7 +9,7 @@ import { Mutex } from '../src/utils/Mutex';
 import { vec3 } from '../src/world/WorldModel';
 
 async function run() {
-  const { world } = bootstrapWorld({ worldId: 'demo' });
+  const { world } = universe.getWorld('demo');
   const stream = new ExperienceStream('demo', undefined);
   const registry = world.getAgentRegistry();
 

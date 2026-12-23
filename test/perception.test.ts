@@ -3,14 +3,14 @@ import { ExperienceStream } from '../src/events/ExperienceStream';
 import { SemanticPerception } from '../src/agent/Perception';
 import { WorldModel } from '../src/world/WorldModel';
 import { vec3 } from '../src/world/WorldModel';
-import { bootstrapWorld } from '../src/world/bootstrap';
+import { Universe } from '../universe/Universe';
 
 describe('SemanticPerception', () => {
   let world: WorldModel;
   let perception: SemanticPerception;
 
   beforeEach(() => {
-    const { world: w } = bootstrapWorld({ worldId: 'w' });
+    const { world: w } = universe.getWorld('w');
     world = w;
     perception = new SemanticPerception(world);
   });
@@ -69,7 +69,7 @@ describe('SemanticPerception with stream', () => {
   let stream: ExperienceStream;
 
   beforeEach(() => {
-    const { world: w } = bootstrapWorld({ worldId: 'w' });
+    const { world: w } = universe.getWorld('w');
     world = w;
     stream = new ExperienceStream('w');
     perception = new SemanticPerception(world, stream);

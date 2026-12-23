@@ -3,7 +3,7 @@ import { AgentImpl, createAgent, defaultCapabilities } from '../src/agent/Agent'
 import { AgentRegistryImpl, createAgentRegistry } from '../src/agent/AgentRegistry';
 import { ExperienceStream } from '../src/events/ExperienceStream';
 import { vec3, quatFromVec3, defaultRotation } from '../src/world/WorldModel';
-import { bootstrapWorld } from '../src/world/bootstrap';
+import { Universe } from '../universe/Universe';
 
 describe('AgentImpl', () => {
   it('has full default capabilities', () => {
@@ -76,7 +76,7 @@ describe('AgentRegistry', () => {
 
 describe('end-to-end agent lifecycle', () => {
   it('registers an independent agent in a bootstrapped world', () => {
-    const { world } = bootstrapWorld({ worldId: 'w' });
+    const { world } = universe.getWorld('w');
     const stream = new ExperienceStream('w', 's');
     const registry = createAgentRegistry(stream);
     const agent = registry.register({
