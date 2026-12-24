@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { WorldModel } from './WorldModel';
-import { Vec3, Quat, WorldEntity } from './WorldModel';
+import { WorldEntity } from './WorldModel';
 import { Relationship, relationshipKey } from './Relationships';
 import { Occupies, occupancyKey } from './Occupancy';
 
@@ -28,7 +28,7 @@ export interface WorldSnapshot {
  */
 export class WorldStore {
   private path: string;
-  private snapshot: WorldSnapshot;
+  public snapshot: WorldSnapshot;
 
   constructor(path: string) {
     this.path = path;
@@ -50,13 +50,13 @@ export class WorldStore {
    */
   createWorldModel(worldId: string): WorldModel {
     const world = new WorldModel(worldId);
-    for (const [id, entity] of Object.entries(this.snapshot.entities)) {
+    for (const entity of Object.values(this.snapshot.entities)) {
       world.registerEntity(entity);
     }
-    for (const [key, rel] of Object.entries(this.snapshot.relationships)) {
+    for (const rel of Object.values(this.snapshot.relationships)) {
       world.addRelationship(rel);
     }
-    for (const [key, occ] of Object.entries(this.snapshot.occupancies)) {
+    for (const occ of Object.values(this.snapshot.occupancies)) {
       world.addOccupancy(occ);
     }
     if (this.snapshot.defaultEntranceId) {
@@ -72,7 +72,7 @@ export class WorldStore {
       entities: Object.fromEntries(world.entityIds().map((id) => [id, world.getEntity(id)!])),
       relationships: Object.fromEntries(world.relationships().map((rel) => [relationshipKey(rel), rel])),
       occupancies: Object.fromEntries(world.occupancies().map((occ) => [occupancyKey(occ), occ])),
-      defaultEntranceId: world.defaultEntranceId,
+      defaultEntranceId: world.snapshot.defaultEntranceId,
     };
   }
 

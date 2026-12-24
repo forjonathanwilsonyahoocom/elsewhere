@@ -3,10 +3,10 @@ import { WorldModel } from '../src/world/WorldModel';
 import { vec3, defaultRotation, boundingBoxFromCenterSize } from '../src/world/WorldModel';
 import { WorldStore } from '../src/world/store';
 import { bootstrapWorld } from '../src/world/bootstrap';
-import { Universe } from '../src/universe/Universe';
 
 describe('WorldStore persistence', () => {
   const dir = 'test/world-store';
+  const storePath = (name: string) => `${dir}/${name}.json`;
 
   it('saves and restores a world with entities and relationships', () => {
     const world = new WorldModel('w');
@@ -22,7 +22,7 @@ describe('WorldStore persistence', () => {
     });
     world.addRelationship({ kind: 'adjacentTo', subject: 'a', object: 'b' });
 
-    const store = new WorldStore('test/world-store/w.json');
+    const store = new WorldStore(storePath('w.json'));
     world.persist(store);
 
     const restored = store.createWorldModel('restored');
@@ -39,7 +39,7 @@ describe('WorldStore persistence', () => {
     world.addOccupancy({ kind: 'occupies', subject: 'bench', object: 'garden' });
     world.setDefaultEntrance('garden');
 
-    const store = new WorldStore('test/world-store/w.json');
+    const store = new WorldStore(storePath('w.json'));
     world.persist(store);
 
     const restored = store.createWorldModel('restored');
@@ -49,7 +49,7 @@ describe('WorldStore persistence', () => {
 
   it('restores a bootstrapped world with its spatial state intact', () => {
     const { world } = bootstrapWorld({ worldId: 'default' });
-    const store = new WorldStore('test/world-store/default.json');
+    const store = new WorldStore(storePath('default.json'));
     world.persist(store);
 
     const restored = store.createWorldModel('restored');
@@ -70,7 +70,7 @@ describe('WorldStore persistence', () => {
   it('restores a world after clear and re-registration', () => {
     const world = new WorldModel('w');
     world.registerEntity({ id: 'a', name: 'A', type: 'place', position: vec3(0, 0, 0), rotation: defaultRotation(), bounds: boundingBoxFromCenterSize(vec3(0, 0, 0), vec3(1, 1, 1)), properties: {}, capabilities: [] });
-    const store = new WorldStore('test/world-store/w.json');
+    const store = new WorldStore(storePath('w.json'));
     world.persist(store);
 
     world.clear();

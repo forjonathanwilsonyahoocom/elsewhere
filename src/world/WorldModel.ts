@@ -5,8 +5,10 @@ import { AgentRegistry, createAgentRegistry } from '../agent/AgentRegistry';
 import { Relationship, isRelationship, relationshipKey } from './Relationships';
 import { Occupies, occupancyKey } from './Occupancy';
 import { WorldStore } from './store';
+import { WorldSnapshot } from './store';
 
 import { v7 as uuidv7 } from 'uuid';
+
 /**
  * Native numeric vectors. We deliberately do NOT expose Three.js Vector3 /
  * Quaternion to the agent API (see §3.2). These plain interfaces are the
@@ -79,7 +81,6 @@ export interface WorldEntity {
   capabilities: string[]; // e.g. ['movable', 'inspectable', 'grabbable']
 }
 
-
 export function boundingBoxFromCenterSize(center: Vec3, size: Vec3): BoundingBox {
   return {
     min: { x: center.x - size.x / 2, y: center.y - size.y / 2, z: center.z - size.z / 2 },
@@ -106,9 +107,8 @@ export function defaultRotation(): Quat {
 export class WorldModel {
   private agentRegistry: AgentRegistry;
 
-  
-   /** The id of the WorldEntity place that should be used as the world’s “entrance” */
-  private defaultEntranceId: string | undefined;
+  /** The id of the WorldEntity place that should be used as the world’s “entrance” */
+  private _defaultEntranceId: string | undefined;
   /** A stable identifier for this world instance */
   readonly worldId: string;
   private readonly entitiesMap = new Map<string, WorldEntity>();
@@ -121,11 +121,9 @@ export class WorldModel {
     this.agentRegistry = createAgentRegistry(stream);
   }
 
-
   getAgentRegistry(): AgentRegistry {
     return this.agentRegistry;
   }
-  
 
   /**
    * Marks a place entity as the world’s default entrance.
@@ -143,7 +141,7 @@ export class WorldModel {
         `Cannot set default entrance: entity ${entityId} is type '${entity.type}', expected 'place'`
       );
     }
-    this.defaultEntranceId = entityId;
+    this._defaultEntranceId = entityId;
   }
 
   /**
@@ -153,15 +151,15 @@ export class WorldModel {
    * first entity of type 'place'. If no place exists we throw an error.
    */
   getDefaultEntranceId(): string {
-    if (this.defaultEntranceId) {
-      return this.defaultEntranceId;
+    if (this._defaultEntranceId) {
+      return this._defaultEntranceId;
     }
 
     // No explicit entrance – search for the first place in the world.
     for (const entity of this.entitiesMap.values()) {
       if (entity.type === 'place') {
-        this.defaultEntranceId = entity.id;
-        return this.defaultEntranceId;
+        this._defaultEntranceId = entity.id;
+        return this._defaultEntranceId;
       }
     }
 
@@ -169,7 +167,7 @@ export class WorldModel {
     throw new Error('No default entrance could be determined: the world contains no entities of type "place".');
   }
 
- /** Register or replace an entity. Returns the stored entity. */
+  /** Register or replace an entity. Returns the stored entity. */
   registerEntity(entity: WorldEntity): WorldEntity {
     this.entitiesMap.set(entity.id, entity);
     return entity;
@@ -191,7 +189,7 @@ export class WorldModel {
       capabilities: [],
     };
     this.registerEntity(entity);
-    // Default occupancy in the getDefaultEntranceId 
+    // Default occupancy in the default entrance space
     const defaultSpace = this.getEntity(this.getDefaultEntranceId());
     if (defaultSpace) {
       this.addOccupancy({ kind: 'occupies', subject: agent.id, object: defaultSpace.id });
@@ -202,7 +200,7 @@ export class WorldModel {
   /** Remove an entity and any relationships referencing it. Returns true if present. */
   removeEntity(id: string): boolean {
     const removed = this.entitiesMap.delete(id);
-    this.removeOccupanciesFor(id)
+    this.removeOccupanciesFor(id);
     for (const rel of this.relationshipsMap.values()) {
       if (rel.subject === id || rel.object === id) {
         this.relationshipsMap.delete(relationshipKey(rel));
@@ -241,15 +239,15 @@ export class WorldModel {
   }
 
   /** All relationships touching a given entity (either endpoint). */
-relationshipsFor(...entityIds: string[]): Relationship[] {
-  const result: Relationship[] = [];
-  for (const rel of this.relationshipsMap.values()) {
-    if (entityIds.includes(rel.subject) || entityIds.includes(rel.object)) {
-      result.push(rel);
+  relationshipsFor(...entityIds: string[]): Relationship[] {
+    const result: Relationship[] = [];
+    for (const rel of this.relationshipsMap.values()) {
+      if (entityIds.includes(rel.subject) || entityIds.includes(rel.object)) {
+        result.push(rel);
+      }
     }
+    return result;
   }
-  return result;
-}
 
   /** Entities directly referenced by relationships (either endpoint). */
   relatedEntityIds(entityId: string): string[] {
@@ -272,8 +270,6 @@ relationshipsFor(...entityIds: string[]): Relationship[] {
     return result;
   }
 
-  
- 
   addOccupancy(occ: Occupies): Occupies {
     this.occupanciesMap.set(occupancyKey(occ), occ);
     return occ;
@@ -285,16 +281,16 @@ relationshipsFor(...entityIds: string[]): Relationship[] {
   }
 
   occupantsInSpace(spaceId: string): Occupies[] {
-    return [...this.occupanciesMap.values()].filter(o => o.object === spaceId);
+    return [...this.occupanciesMap.values()].filter((o) => o.object === spaceId);
   }
 
   spaceOfEntity(entityId: string): Occupies | undefined {
-    return [...this.occupanciesMap.values()].find(o => o.subject === entityId);
+    return [...this.occupanciesMap.values()].find((o) => o.subject === entityId);
   }
 
   removeOccupanciesFor(entityId: string): void {
     for (const [k, o] of this.occupanciesMap.entries()) {
-    if (o.subject === entityId || o.object === entityId) this.occupanciesMap.delete(k);
+      if (o.subject === entityId || o.object === entityId) this.occupanciesMap.delete(k);
     }
   }
 
@@ -308,10 +304,14 @@ relationshipsFor(...entityIds: string[]): Relationship[] {
     this.relationshipsMap.clear();
     this.occupanciesMap.clear();
   }
-  
-  occupancies(): Occupies[] { return [...this.occupanciesMap.values()]; }
-  
-  occupancySize(): number { return this.occupanciesMap.size; }
+
+  occupancies(): Occupies[] {
+    return [...this.occupanciesMap.values()];
+  }
+
+  occupancySize(): number {
+    return this.occupanciesMap.size;
+  }
 
   get size(): number {
     return this.entitiesMap.size;
@@ -336,17 +336,32 @@ relationshipsFor(...entityIds: string[]): Relationship[] {
    * the file it was restored from.
    */
   restore(store: WorldStore): void {
-    for (const [id, entity] of Object.entries(store.snapshot.entities)) {
+    for (const entity of Object.values(store.snapshot.entities)) {
       this.registerEntity(entity);
     }
-    for (const [key, rel] of Object.entries(store.snapshot.relationships)) {
+    for (const rel of Object.values(store.snapshot.relationships)) {
       this.addRelationship(rel);
     }
-    for (const [key, occ] of Object.entries(store.snapshot.occupancies)) {
+    for (const occ of Object.values(store.snapshot.occupancies)) {
       this.addOccupancy(occ);
     }
     if (store.snapshot.defaultEntranceId) {
       this.setDefaultEntrance(store.snapshot.defaultEntranceId);
     }
+  }
+
+  /** The serialized snapshot of this world, for persistence. */
+  get snapshot(): WorldSnapshot {
+    return this.snapshotFor(this);
+  }
+
+  private snapshotFor(world: WorldModel): WorldSnapshot {
+    return {
+      worldId: world.worldId,
+      entities: Object.fromEntries(world.entityIds().map((id) => [id, world.getEntity(id)!])),
+      relationships: Object.fromEntries(world.relationships().map((rel) => [relationshipKey(rel), rel])),
+      occupancies: Object.fromEntries(world.occupancies().map((occ) => [occupancyKey(occ), occ])),
+      defaultEntranceId: world._defaultEntranceId,
+    };
   }
 }
