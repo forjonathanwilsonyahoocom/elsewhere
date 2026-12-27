@@ -14,6 +14,7 @@ export type ToolName =
   | 'unknown'
   | 'observe'
   | 'inspect'
+  | 'select_perception_stream'
   | 'capture_view'
   | 'move_to'
   | 'look_at'
@@ -71,6 +72,17 @@ function dispatchTool(
       const { entityId } = args as { entityId: string };
       return perception
         .inspect(entityId)
+        .then((res) => ({
+          ok: true,
+          tool,
+          result: res,
+        }));
+    }
+
+    case 'select_perception_stream': {
+      const { entityId } = args as { entityId: string };
+      return agent
+        .selectPerceptionStream(entityId)
         .then((res) => ({
           ok: true,
           tool,

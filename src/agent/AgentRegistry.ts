@@ -12,7 +12,6 @@ export interface AgentRegistry {
   agents(): AgentImpl[];
 }
 
-
 export class AgentRegistryImpl implements AgentRegistry {
   private readonly registeredAgents = new Map<string, AgentImpl>();
 

@@ -1,19 +1,181 @@
-import * as THREE from 'three';
-import { AgentImpl } from '../agent/Agent';
+import { Vec3, Quat, vec3, quatFromVec3, defaultRotation, boundingBoxFromCenterSize } from './Vec';
+import { Vec } from './Vec';
+import { Relationship, RELATIONSHIP_KINDS, RelationshipKind, isRelationship, relationshipKey } from './Relationships';
 import { ExperienceStream } from '../events/ExperienceStream';
-import { AgentRegistry, createAgentRegistry } from '../agent/AgentRegistry';
-import { Relationship, isRelationship, relationshipKey } from './Relationships';
-import { Occupies, occupancyKey } from './Occupancy';
-import { WorldStore } from './store';
-import { WorldSnapshot } from './store';
-
-import { v7 as uuidv7 } from 'uuid';
+import { Agent, AgentImpl, AgentOptions } from '../agent/Agent';
+import { AgentRegistry, AgentRegistryImpl } from '../agent/AgentRegistry';
+import { Mutex } from '../utils/Mutex';
 
 /**
- * Native numeric vectors. We deliberately do NOT expose Three.js Vector3 /
- * Quaternion to the agent API (see §3.2). These plain interfaces are the
- * authoritative spatial representation of the semantic world model.
+ * The semantic world model is authoritative for entity identity, meaning,
+ * capabilities, and relationships. It owns world presence, occupancy, and
+ * physical state, and it is the agent's authoritative interface to the world.
  */
+
+export interface WorldModel {
+  readonly worldId: string;
+  registerEntity(spec: EntitySpec): void;
+  registerAgentEntity(agent: AgentImpl): void;
+  removeEntity(id: string): void;
+  getEntity(id: string): WorldEntity | undefined;
+  /** Whether an entity with the given id is present in the world. */
+  hasEntity(id: string): boolean;
+  /** Move an existing entity to a new position. */
+  updateEntityPosition(id: string, position: Vec3): void;
+  entityIds(): string[];
+  entitiesNear(position: Vec3, radius: number): string[];
+  relationshipsFor(...ids: string[]): Relationship[];
+  addRelationship(rel: Relationship): void;
+  addOccupancy(occupancy: { kind: string; subject: string; object: string }): void;
+  /** Default entrance space id (the space agents enter through). */
+  getDefaultEntranceId(): string;
+  /** All occupancy records in the world. */
+  occupancies(): { kind: string; subject: string; object: string }[];
+  /** All registered agents. */
+  getAgentRegistry(): AgentRegistry;
+  /** The world's single experience stream. */
+  getStream(): ExperienceStream | undefined;
+  /** Register a stream for this world (used by the server). */
+  setStream(stream: ExperienceStream): void;
+}
+
+export interface WorldEntity {
+  readonly id: string;
+  readonly name: string;
+  readonly type: string;
+  readonly position: Vec3;
+  readonly rotation: Quat;
+  readonly bounds: ReturnType<typeof boundingBoxFromCenterSize>;
+  readonly properties: Record<string, unknown>;
+  readonly capabilities: string[];
+}
+
+export interface EntitySpec {
+  id: string;
+  name: string;
+  type: string;
+  position: Vec3;
+  rotation: Quat;
+  bounds: ReturnType<typeof boundingBoxFromCenterSize>;
+  properties: Record<string, unknown>;
+  capabilities: string[];
+}
+
+export interface Occupancy {
+  kind: string;
+  subject: string;
+  object: string;
+}
+
+export class WorldModelImpl implements WorldModel {
+  private readonly entities = new Map<string, WorldEntity>();
+  private readonly occupancies = new Map<string, Occupancy>();
+  private readonly relationships = new Map<string, Relationship[]>();
+  private readonly agentRegistry = new AgentRegistryImpl();
+  private readonly mutex = new Mutex();
+  private readonly stream?: ExperienceStream;
+
+  constructor(
+    readonly worldId: string,
+    stream?: ExperienceStream,
+  ) {
+    this.stream = stream;
+  }
+
+  registerEntity(spec: EntitySpec): void {
+    this.entities.set(spec.id, {
+      id: spec.id,
+      name: spec.name,
+      type: spec.type,
+      position: spec.position,
+      rotation: spec.rotation,
+      bounds: spec.bounds,
+      properties: spec.properties,
+      capabilities: spec.capabilities,
+    });
+  }
+
+  registerAgentEntity(agent: AgentImpl): void {
+    this.entities.set(agent.id, {
+      id: agent.id,
+      name: agent.name,
+      type: 'agent',
+      position: agent.position,
+      rotation: agent.rotation,
+      bounds: boundingBoxFromCenterSize(agent.position, vec3(0.2, 1.8, 0.2)),
+      properties: { sessionId: agent.sessionId },
+      capabilities: ['inspectable'],
+    });
+  }
+
+  removeEntity(id: string): void {
+    this.entities.delete(id);
+  }
+
+  getEntity(id: string): WorldEntity | undefined {
+    return this.entities.get(id);
+  }
+
+  hasEntity(id: string): boolean {
+    return this.entities.has(id);
+  }
+
+  updateEntityPosition(id: string, position: Vec3): void {
+    const entity = this.entities.get(id);
+    if (!entity) return;
+    entity.position = { x: position.x, y: position.y, z: position.z };
+  }
+
+  entityIds(): string[] {
+    return [...this.entities.keys()];
+  }
+
+  entitiesNear(position: Vec3, radius: number): string[] {
+    const results: string[] = [];
+    for (const entity of this.entities.values()) {
+      const dx = entity.position.x - position.x;
+      const dy = entity.position.y - position.y;
+      const dz = entity.position.z - position.z;
+      if (dx * dx + dy * dy + dz * dz <= radius * radius) {
+        results.push(entity.id);
+      }
+    }
+    return results;
+  }
+
+  relationshipsFor(...ids: string[]): Relationship[] {
+    const results: Relationship[] = [];
+    for (const rel of this.relationships.values()) {
+      if (rel.subject === ids[0] || rel.object === ids[0]) results.push(rel);
+    }
+    return results;
+  }
+
+  addRelationship(rel: Relationship): void {
+    this.relationships.set(relKey, [...(this.relationships.get(relKey) ?? []), rel]);
+  }
+
+  addOccupancy(occupancy: { kind: string; subject: string; object: string }): void {
+    this.occupancies.set(`${occupancy.subject}:${occupancy.object}`, occupancy);
+  }
+
+  occupancies(): { kind: string; subject: string; object: string }[] {
+    return [...this.occupancies.values()];
+  }
+
+  getAgentRegistry(): AgentRegistry {
+    return this.agentRegistry;
+  }
+
+  getStream(): ExperienceStream | undefined {
+    return this.stream;
+  }
+
+  setStream(stream: ExperienceStream): void {
+    this.stream = stream;
+  }
+}
+
 export interface Vec3 {
   x: number;
   y: number;
@@ -27,18 +189,14 @@ export interface Quat {
   w: number;
 }
 
-export interface Vec3Like {
-  x: number;
-  y: number;
-  z: number;
-}
-
 export function vec3(x: number, y: number, z: number): Vec3 {
   return { x, y, z };
 }
 
-export function vec3FromLike(v: Vec3Like): Vec3 {
-  return { x: v.x, y: v.y, z: v.z };
+export function vec3FromLike(value: unknown): Vec3 | undefined {
+  if (typeof value !== 'object' || value === null) return undefined;
+  const v = value as { x?: number; y?: number; z?: number };
+  return v.x !== undefined && v.y !== undefined && v.z !== undefined ? v : undefined;
 }
 
 export function addVec3(a: Vec3, b: Vec3): Vec3 {
@@ -56,32 +214,22 @@ export function distVec3(a: Vec3, b: Vec3): number {
   return Math.sqrt(dx * dx + dy * dy + dz * dz);
 }
 
-export function quatFromVec3(v: Vec3): Quat {
-  const { x, y, z } = v;
-  const q = new THREE.Quaternion();
-  q.setFromEuler(new THREE.Euler(x, y, z));
-  return { x: q.x, y: q.y, z: q.z, w: q.w };
+export function quatFromVec3(forward: Vec3): Quat {
+  // Forward vector -> unit quaternion, identity when forward is zero.
+  const len = Math.hypot(forward.x, forward.y, forward.z);
+  if (len < 1e-6) return { x: 0, y: 0, z: 0, w: 1 };
+  const nx = forward.x / len;
+  const ny = forward.y / len;
+  const nz = forward.z / len;
+  const half = Math.asin(Math.min(1, Math.max(-1, ny)));
+  return { x: nx * half, y: half, z: nz * half, w: Math.cos(half) };
 }
 
-export interface BoundingBox {
-  min: Vec3;
-  max: Vec3;
-  center: Vec3;
-  size: Vec3;
+export function defaultRotation(): Vec3 {
+  return vec3(0, 0, -1);
 }
 
-export interface WorldEntity {
-  id: string;
-  name: string;
-  type: string; // e.g. 'place', 'furniture', 'artifact', 'lighting'
-  position: Vec3;
-  rotation: Quat;
-  bounds: BoundingBox; // derived from a Box3
-  properties: Record<string, unknown>;
-  capabilities: string[]; // e.g. ['movable', 'inspectable', 'grabbable']
-}
-
-export function boundingBoxFromCenterSize(center: Vec3, size: Vec3): BoundingBox {
+export function boundingBoxFromCenterSize(center: Vec3, size: Vec3): { min: Vec3; max: Vec3; center: Vec3; size: Vec3 } {
   return {
     min: { x: center.x - size.x / 2, y: center.y - size.y / 2, z: center.z - size.z / 2 },
     max: { x: center.x + size.x / 2, y: center.y + size.y / 2, z: center.z + size.z / 2 },
@@ -90,278 +238,31 @@ export function boundingBoxFromCenterSize(center: Vec3, size: Vec3): BoundingBox
   };
 }
 
-export function boundingBoxFromMinMax(min: Vec3, max: Vec3): BoundingBox {
-  const center = { x: (min.x + max.x) / 2, y: (min.y + max.y) / 2, z: (min.z + max.z) / 2 };
-  const size = { x: max.x - min.x, y: max.y - min.y, z: max.z - min.z };
-  return { min, max, center, size };
-}
-
-export function defaultRotation(): Quat {
-  return { x: 0, y: 0, z: 0, w: 1 };
+export function isRelationship(value: unknown): value is Relationship {
+  if (typeof value !== 'object' || value === null) return false;
+  const rel = value as { kind: unknown; subject: unknown; object: unknown };
+  return (
+    typeof rel.kind === 'string' &&
+    (RELATIONSHIP_KINDS as readonly string[]).includes(rel.kind) &&
+    typeof rel.subject === 'string' &&
+    typeof rel.object === 'string'
+  );
 }
 
 /**
- * The semantic world model. It is authoritative for entity identity, meaning,
- * capabilities, and relationships. It intentionally holds NO Three.js objects.
+ * Return a canonical, order-independent key for a relationship so that two
+ * relationships that differ only in the order of subject/object are treated as
+ * the same edge. This keeps lookups stable regardless of registration order.
  */
-export class WorldModel {
-  private agentRegistry: AgentRegistry;
-
-  /** The id of the WorldEntity place that should be used as the world’s “entrance” */
-  private _defaultEntranceId: string | undefined;
-  /** A stable identifier for this world instance */
-  readonly worldId: string;
-  private readonly entitiesMap = new Map<string, WorldEntity>();
-  private readonly relationshipsMap = new Map<string, Relationship>();
-  private readonly occupanciesMap = new Map<string, Occupies>();
-
-  constructor(worldId?: string, stream?: ExperienceStream) {
-    // if caller didn't supply an ID, generate a UUID‑7
-    this.worldId = worldId ?? uuidv7();
-    this.agentRegistry = createAgentRegistry(stream);
+export function relationshipKey(rel: Relationship): string {
+  const a = rel.subject;
+  const b = rel.object;
+  // For symmetric kinds (e.g., 'adjacentTo'), ensure order independence by sorting subjects/objects
+  if (rel.kind === 'adjacentTo') {
+    const sortedSubjects = [a, b].sort();
+    return `${rel.kind}:${sortedSubjects[0]}:${sortedSubjects[1]}`;
   }
-
-  getAgentRegistry(): AgentRegistry {
-    return this.agentRegistry;
-  }
-
-  /**
-   * Marks a place entity as the world’s default entrance.
-   *
-   * @param entityId - The id of the entity that should become the entrance.
-   * @throws Error if the entity does not exist or is not of type 'place'.
-   */
-  setDefaultEntrance(entityId: string): void {
-    const entity = this.getEntity(entityId);
-    if (!entity) {
-      throw new Error(`Cannot set default entrance: entity ${entityId} not found`);
-    }
-    if (entity.type !== 'place') {
-      throw new Error(
-        `Cannot set default entrance: entity ${entityId} is type '${entity.type}', expected 'place'`
-      );
-    }
-    this._defaultEntranceId = entityId;
-  }
-
-  /**
-   * Returns the id of the default entrance.
-   *
-   * If an entrance hasn't been set explicitly, we lazily look for the
-   * first entity of type 'place'. If no place exists we throw an error.
-   */
-  getDefaultEntranceId(): string {
-    if (this._defaultEntranceId) {
-      return this._defaultEntranceId;
-    }
-
-    // No explicit entrance – search for the first place in the world.
-    for (const entity of this.entitiesMap.values()) {
-      if (entity.type === 'place') {
-        this._defaultEntranceId = entity.id;
-        return this._defaultEntranceId;
-      }
-    }
-
-    // Nothing found – the world is invalid without a place.
-    throw new Error('No default entrance could be determined: the world contains no entities of type "place".');
-  }
-
-  /** Register or replace an entity. Returns the stored entity. */
-  registerEntity(entity: WorldEntity): WorldEntity {
-    this.entitiesMap.set(entity.id, entity);
-    return entity;
-  }
-
-  /**
-   * Helper to register an agent as a WorldEntity and add a default occupancy.
-   * The agent is represented as a type 'agent' with minimal bounds.
-   */
-  registerAgentEntity(agent: AgentImpl): WorldEntity {
-    const entity: WorldEntity = {
-      id: agent.id,
-      name: agent.name,
-      type: 'agent',
-      position: agent.position,
-      rotation: agent.rotation,
-      bounds: boundingBoxFromCenterSize(agent.position, vec3(0.5, 1.8, 0.5)),
-      properties: {},
-      capabilities: [],
-    };
-    this.registerEntity(entity);
-    // Default occupancy in the default entrance space
-    const defaultSpace = this.getEntity(this.getDefaultEntranceId());
-    if (defaultSpace) {
-      this.addOccupancy({ kind: 'occupies', subject: agent.id, object: defaultSpace.id });
-    }
-    return entity;
-  }
-
-  /** Remove an entity and any relationships referencing it. Returns true if present. */
-  removeEntity(id: string): boolean {
-    const removed = this.entitiesMap.delete(id);
-    this.removeOccupanciesFor(id);
-    for (const rel of this.relationshipsMap.values()) {
-      if (rel.subject === id || rel.object === id) {
-        this.relationshipsMap.delete(relationshipKey(rel));
-      }
-    }
-    return removed;
-  }
-
-  getEntity(id: string): WorldEntity | undefined {
-    return this.entitiesMap.get(id);
-  }
-
-  hasEntity(id: string): boolean {
-    return this.entitiesMap.has(id);
-  }
-
-  entityIds(): string[] {
-    return [...this.entitiesMap.keys()];
-  }
-
-  /** Add or replace a relationship. */
-  addRelationship(rel: Relationship): Relationship {
-    if (!isRelationship(rel)) {
-      throw new Error(`Invalid relationship: ${JSON.stringify(rel)}`);
-    }
-    this.relationshipsMap.set(relationshipKey(rel), rel);
-    return rel;
-  }
-
-  getRelationship(relKey: string): Relationship | undefined {
-    return this.relationshipsMap.get(relKey);
-  }
-
-  relationships(): Relationship[] {
-    return [...this.relationshipsMap.values()];
-  }
-
-  /** All relationships touching a given entity (either endpoint). */
-  relationshipsFor(...entityIds: string[]): Relationship[] {
-    const result: Relationship[] = [];
-    for (const rel of this.relationshipsMap.values()) {
-      if (entityIds.includes(rel.subject) || entityIds.includes(rel.object)) {
-        result.push(rel);
-      }
-    }
-    return result;
-  }
-
-  /** Entities directly referenced by relationships (either endpoint). */
-  relatedEntityIds(entityId: string): string[] {
-    const ids = new Set<string>();
-    for (const rel of this.relationshipsFor(entityId)) {
-      ids.add(rel.subject);
-      ids.add(rel.object);
-    }
-    return [...ids];
-  }
-
-  /** Entities within a radius of a position, using bounding-box proximity. */
-  entitiesNear(position: Vec3, radius: number): string[] {
-    const result: string[] = [];
-    for (const entity of this.entitiesMap.values()) {
-      if (distVec3(position, entity.position) <= radius) {
-        result.push(entity.id);
-      }
-    }
-    return result;
-  }
-
-  addOccupancy(occ: Occupies): Occupies {
-    this.occupanciesMap.set(occupancyKey(occ), occ);
-    return occ;
-  }
-
-  removeOccupancy(subject: string, object: string): boolean {
-    const key = `occupies:${subject}:${object}`;
-    return this.occupanciesMap.delete(key);
-  }
-
-  occupantsInSpace(spaceId: string): Occupies[] {
-    return [...this.occupanciesMap.values()].filter((o) => o.object === spaceId);
-  }
-
-  spaceOfEntity(entityId: string): Occupies | undefined {
-    return [...this.occupanciesMap.values()].find((o) => o.subject === entityId);
-  }
-
-  removeOccupanciesFor(entityId: string): void {
-    for (const [k, o] of this.occupanciesMap.entries()) {
-      if (o.subject === entityId || o.object === entityId) this.occupanciesMap.delete(k);
-    }
-  }
-
-  clearOccupancies(): void {
-    this.occupanciesMap.clear();
-  }
-
-  /** Remove all entities and relationships. */
-  clear(): void {
-    this.entitiesMap.clear();
-    this.relationshipsMap.clear();
-    this.occupanciesMap.clear();
-  }
-
-  occupancies(): Occupies[] {
-    return [...this.occupanciesMap.values()];
-  }
-
-  occupancySize(): number {
-    return this.occupanciesMap.size;
-  }
-
-  get size(): number {
-    return this.entitiesMap.size;
-  }
-
-  /**
-   * Persist the world's spatial state to a store.
-   *
-   * This is the persistence boundary for milestone 1A.2: the world's entities,
-   * relationships, occupancies, and default entrance are serialized to disk so
-   * they survive runtime termination and can be reconstructed later.
-   */
-  persist(store: WorldStore): void {
-    store.save(this);
-  }
-
-  /**
-   * Reconstruct this world from a store.
-   *
-   * This is how a world is rebuilt after runtime termination. The stored state
-   * is copied into this WorldModel, so the in-memory instance is independent of
-   * the file it was restored from.
-   */
-  restore(store: WorldStore): void {
-    for (const entity of Object.values(store.snapshot.entities)) {
-      this.registerEntity(entity);
-    }
-    for (const rel of Object.values(store.snapshot.relationships)) {
-      this.addRelationship(rel);
-    }
-    for (const occ of Object.values(store.snapshot.occupancies)) {
-      this.addOccupancy(occ);
-    }
-    if (store.snapshot.defaultEntranceId) {
-      this.setDefaultEntrance(store.snapshot.defaultEntranceId);
-    }
-  }
-
-  /** The serialized snapshot of this world, for persistence. */
-  get snapshot(): WorldSnapshot {
-    return this.snapshotFor(this);
-  }
-
-  private snapshotFor(world: WorldModel): WorldSnapshot {
-    return {
-      worldId: world.worldId,
-      entities: Object.fromEntries(world.entityIds().map((id) => [id, world.getEntity(id)!])),
-      relationships: Object.fromEntries(world.relationships().map((rel) => [relationshipKey(rel), rel])),
-      occupancies: Object.fromEntries(world.occupancies().map((occ) => [occupancyKey(occ), occ])),
-      defaultEntranceId: world._defaultEntranceId,
-    };
-  }
+  return rel.kind === 'contains' || rel.kind === 'supports'
+    ? `${rel.kind}:${a}->${b}`
+    : `${rel.kind}:${a}:${b}`;
 }

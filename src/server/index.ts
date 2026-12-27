@@ -37,7 +37,8 @@ server.post('/agents/:sessionId', async (req, reply) => {
     reply.status(404).send({ error: 'session not found' });
     return;
   }
-let agent: Agent | undefined;
+
+  let agent: Agent | undefined;
   if (session.agentId == "unassigned") {
 
     if (id) {
@@ -58,7 +59,6 @@ let agent: Agent | undefined;
       const registry = session.world.getAgentRegistry();
       agent = registry.register(spec);
       session.world.registerAgentEntity(agent);
-
     }
     const mutex = new Mutex();
     // Import real AgentActions for proper behavior
@@ -169,7 +169,7 @@ server.get('/sessions/:sessionId/events', async (req, reply) => {
   setTimeout(() => {
     unsub();
     reply.raw.end();
-  }, 5000); // close after 5 s (adjust as needed)
+  }, 5000); // close after 5 s (adjust as needed)
 });
 
 /* ────────────────────────────────────────────────────────
