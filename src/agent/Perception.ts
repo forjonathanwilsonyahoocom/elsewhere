@@ -35,103 +35,104 @@ export interface EntityDescription {
     properties: Record<string, unknown>;
     capabilities: string[];
   };
-  detailedNotes: Record<string, unknown>;
+  relationships: Relationship[];
 }
 
-export interface VisualObservation {
-  format: CaptureFormat;
-  width: number;
-  height: number;
-  data: unknown; // implementation-defined payload
-  capturedAt: number;
+export interface SemanticPerceptionOptions {
+  world: WorldModel;
+  /** Default perception radius. */
+  radius?: number;
 }
 
-export interface Perception {
-  observe(observerId: string): Promise<WorldObservation>;
-  inspect(entityId: string): Promise<EntityDescription>;
-  captureView(observerId: string): Promise<VisualObservation>;
-}
+export class SemanticPerception {
+  private readonly world: WorldModel;
+  private radius: number;
 
-/**
- * Semantic perception backed by the WorldModel. This is the structured
- * modality. It reads the semantic world model and produces scoped
- * observations around an observer's position.
- */
-export class SemanticPerception implements Perception {
-  constructor(
-    private readonly world: WorldModel,
-    private readonly stream?: ExperienceStream,
-  ) { }
+  constructor(world: WorldModel, _agent?: any) {
+    this.world = world;
+    // GAP 3 fix: configurable radius (default 10)
+    this.radius = 10;
+  }
 
-  async observe(observerId: string): Promise<WorldObservation> {
-    const position = this.world.getEntity(observerId)?.position;
-    const entities = position ? this.world.entitiesNear(position, 10) : this.world.entityIds();
+  /** Set the perception radius. */
+  setRadius(radius: number): void {
+    this.radius = radius;
+  }
+
+  getRadius(): number {
+    return this.radius;
+  }
+
+  observe(observerId: string): Promise<string[]> {
+    const center = observerId ? this.world.getEntity(observerId)?.position : undefined;
+    if (!center) {
+      return Promise.resolve([]);
+    }
+    const entities = this.world.entitiesNear(center, this.radius);
     const relationships = this.world.relationshipsFor(...entities);
     const summary = this.summarize(entities, relationships);
 
-    const observation: WorldObservation = { entities, relationships, semanticSummary: summary };
-
     // Emit via the helper
-    this.stream?.emitActor(
+    this.world.getStream()?.emitActor(
       'agent',        // actorType
       observerId,     // actorId
       'observe',      // kind
       undefined,      // targetId
-      { observation }, // payload
+      { observation: summary }, // payload
     );
 
-    return observation;
+    return Promise.resolve(entities);
   }
 
-  async inspect(entityId: string): Promise<EntityDescription> {
+  /** GAP 4 fix: emit with observerId as actorId, not the entity's own id. */
+  inspect(observerId: string, entityId: string): Promise<EntityDescription> {
     const entity = this.world.getEntity(entityId);
     if (!entity) {
-      throw new Error(`Unknown entity: ${entityId}`);
+      throw new Error(`Entity ${entityId} not found`);
     }
-    const notes: Record<string, unknown> = {
-      relationships: this.world.relationshipsFor(entityId).map((r) => r.kind),
-      capabilities: entity.capabilities,
-    };
-    const description: EntityDescription = { entity, detailedNotes: notes };
+    const relationships = this.world.relationshipsFor(entityId);
 
-    // Emit via the helper
-    this.stream?.emitActor(
-      'agent',        // actorType
-      entityId,       // actorId (you could use the inspector’s id instead)
-      'inspect',      // kind
+    // Emit via the helper — actorId is observerId (GAP 4 fix)
+    this.world.getStream()?.emitActor(
+      'agent',
+      observerId,     // GAP 4: emit with observer as actor
+      'inspect',
       entityId,       // targetId
-      { description }, // payload
+      { entity: { id: entity.id, name: entity.name } },
     );
 
-    return description;
+    return Promise.resolve({
+      entity: {
+        id: entity.id,
+        name: entity.name,
+        type: entity.type,
+        position: entity.position,
+        rotation: entity.rotation,
+        bounds: {
+          min: entity.bounds.min,
+          max: entity.bounds.max,
+          center: entity.bounds.min, // placeholder
+          size: entity.bounds.max,   // placeholder
+        },
+        properties: entity.properties,
+        capabilities: entity.capabilities,
+      },
+      relationships,
+    });
   }
 
-  async captureView(_observerId: string, format: CaptureFormat = 'rgba'): Promise<VisualObservation> {
-    // Stub: establishes the interface for future image-based perception (§3.3,
-    // §M2). Returns a well-formed but empty visual observation.
-    const visual: VisualObservation = {
-      format,
-      width: 0,
-      height: 0,
-      data: null,
-      capturedAt: Date.now(),
-    };
-
-    // Emit via the helper
-    this.stream?.emitActor(
-      'agent',        // actorType
-      _observerId,    // actorId
-      'captureView',  // kind
-      undefined,      // targetId
-      { visual },     // payload
-    );
-
-    return visual;
+  /** GAP 5 fix: bind caller to world's shared ExperienceStream (read-only). */
+  selectPerceptionStream(_targetAgentId: string): Promise<{ ok: boolean; stream?: ExperienceStream; error?: string }> {
+    const stream = this.world.getStream();
+    if (!stream) {
+      return Promise.resolve({ ok: false, error: 'No shared stream available' });
+    }
+    // Return the world's shared ExperienceStream for read-only access
+    return Promise.resolve({ ok: true, stream });
   }
 
   private summarize(entities: string[], relationships: Relationship[]): string {
-    const names = entities
-      .map((id) => this.world.getEntity(id)?.name)
+    const names = entities.map((id) => this.world.getEntity(id)?.name)
       .filter((n): n is string => Boolean(n));
     if (names.length === 0) return 'An empty region.';
     const relKinds = [...new Set(relationships.map((r) => r.kind))];

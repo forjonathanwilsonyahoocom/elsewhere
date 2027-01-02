@@ -1,4 +1,4 @@
-import { WorldModel, Vec3, Quat, vec3, quatFromVec3, defaultRotation, boundingBoxFromCenterSize } from './WorldModel';
+import { WorldModel, Vec3, Quat, vec3, quatFromVec3, defaultRotation, boundingBoxFromCenterSize, WorldModelImpl } from './WorldModel';
 import { Relationship } from './Relationships';
 
 /**
@@ -92,7 +92,7 @@ const light: EntitySpec = {
 export function bootstrapWorld(options: BootstrapOptions): BootstrapResult {
 
 
-  const world = new WorldModel(options.worldId);
+  const world = new WorldModelImpl(options.worldId);
   const entityIds: string[] = [];
 
   for (const spec of [garden, lantern, bench, statue, light]) {

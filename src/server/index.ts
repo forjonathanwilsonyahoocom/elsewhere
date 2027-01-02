@@ -52,13 +52,12 @@ server.post('/agents/:sessionId', async (req, reply) => {
         worldId: worldId ?? 'default',
         name: name ?? `Agent-${uuidv4().slice(0, 6)}`,
         capabilities: capabilities ?? { canMove: true, canLook: true, canInteract: true, canObserve: true },
-        sessionId: sessionId
         // Other fields are optional and get defaulted by `createAgentRegistry`
       };
       // Register and return
       const registry = session.world.getAgentRegistry();
       agent = registry.register(spec);
-      session.world.registerAgentEntity(agent);
+      session.world.registerAgentEntity(agent as any);
     }
     const mutex = new Mutex();
     // Import real AgentActions for proper behavior

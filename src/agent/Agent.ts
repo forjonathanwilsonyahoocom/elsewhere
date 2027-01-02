@@ -5,6 +5,14 @@ import { SemanticPerception } from './Perception';
 import { WorldModel, WorldModelImpl } from '../world/WorldModel';
 import { AgentRegistry, AgentRegistryImpl } from './AgentRegistry';
 
+/** Capability flags for agent abilities. */
+export interface CapabilityFlags {
+  canMove: boolean;
+  canLook: boolean;
+  canInteract: boolean;
+  canObserve: boolean;
+}
+
 export interface AgentOptions {
   id: string;
   name: string;
@@ -12,7 +20,7 @@ export interface AgentOptions {
   position?: Vec3;
   viewpoint?: Vec3;
   rotation?: Quat;
-  capabilities?: string[];
+  capabilities?: string[] | CapabilityFlags;
   properties?: Record<string, unknown>;
 }
 
@@ -24,70 +32,101 @@ export interface Agent {
   readonly rotation: Quat;
   readonly bounds: ReturnType<typeof boundingBoxFromCenterSize>;
   readonly properties: Record<string, unknown>;
-  readonly capabilities: string[];
+  readonly capabilities: CapabilityFlags;
   readonly state: 'idle' | 'moving' | 'looking' | 'interacting' | 'observing';
+  setPosition(position: Vec3): void;
+  setViewpoint(viewpoint: Vec3): void;
   setState(state: 'idle' | 'moving' | 'looking' | 'interacting' | 'observing'): void;
-  /** Register this agent in the world as an occupant. */
   register(): void;
-  /** Remove this agent from the world. */
   unregister(): void;
-  /** Observe entities within the observation radius. */
   observe(): Promise<string[]>;
-  /** Inspect a specific entity and receive its full state. */
   inspect(entityId: string): Promise<{ entity: { id: string; name: string; type: string; position: Vec3; rotation: Quat; properties: Record<string, unknown>; capabilities: string[] }; relationships: Relationship[] }>;
-  /** Select another agent's perception stream. */
-  selectPerceptionStream(agentId: string): Promise<PerceptionStreamSelection>;
-  /** Get the world model this agent belongs to. */
-  getWorldModel(): WorldModel;
-  /** Get the agent registry for this agent's world. */
-  getAgentRegistry(): AgentRegistry;
-  /** Get the world's experience stream. */
-  getStream(): ExperienceStream | undefined;
-}
-
-export interface PerceptionStreamSelection {
-  readonly ok: boolean;
-  readonly error?: string;
-  readonly stream?: ExperienceStream;
-  readonly unsubscribe: () => void;
+  selectPerceptionStream(targetAgentId: string): Promise<{ ok: boolean; stream?: ExperienceStream; error?: string }>;
 }
 
 export class AgentImpl implements Agent {
-  private state: 'idle' | 'moving' | 'looking' | 'interacting' | 'observing' = 'idle';
-  private perception: SemanticPerception;
-  private world: WorldModel;
-  private registry: AgentRegistry;
-  private stream: ExperienceStream | undefined;
+  readonly id: string;
+  readonly name: string;
+  readonly worldId: string;
+  position: Vec3;
+  rotation: Quat;
+  properties: Record<string, unknown>;
+  bounds: ReturnType<typeof boundingBoxFromCenterSize>;
+  readonly capabilities: CapabilityFlags;
 
-  constructor(options: AgentOptions) {
+  private _state: 'idle' | 'moving' | 'looking' | 'interacting' | 'observing' = 'idle';
+  private _viewpoint: Vec3 | undefined = undefined;
+
+  /** Get the current viewpoint direction. */
+  getViewpoint(): Vec3 | undefined {
+    return this._viewpoint;
+  }
+
+  /** Shared world model (may be shared across agents). */
+  readonly world: WorldModel;
+  /** Agent-specific registry (kept for backward compat, but uses shared world when available). */
+  readonly registry: AgentRegistry;
+  /** Perception module. */
+  readonly perception: SemanticPerception;
+  /** Optional event stream for this agent. */
+  readonly stream?: ExperienceStream;
+
+  constructor(options: AgentOptions, sharedWorld?: WorldModel, sharedStream?: ExperienceStream) {
     this.id = options.id;
     this.name = options.name;
     this.worldId = options.worldId;
     this.position = options.position ?? vec3(0, 1.6, 0);
-    this.rotation = options.rotation ?? quatFromVec3(options.viewpoint ?? defaultRotation());
+    this.rotation = options.rotation ?? quatFromVec3(defaultRotation());
     this.bounds = boundingBoxFromCenterSize(this.position, vec3(0.2, 1.8, 0.2));
     this.properties = options.properties ?? {};
-    this.capabilities = options.capabilities ?? [
-      'canMove', 'canLook', 'canInteract', 'canObserve',
-    ];
-    this.world = new WorldModelImpl('garden');
-    this.registry = new AgentRegistryImpl(this.world);
+
+    // Convert capabilities to CapabilityFlags
+    if (options.capabilities) {
+      if (Array.isArray(options.capabilities)) {
+        // string[] format: default all to true
+        this.capabilities = {
+          canMove: true,
+          canLook: true,
+          canInteract: true,
+          canObserve: true,
+        };
+      } else {
+        // CapabilityFlags format
+        this.capabilities = options.capabilities;
+      }
+    } else {
+      this.capabilities = {
+        canMove: true,
+        canLook: true,
+        canInteract: true,
+        canObserve: true,
+      };
+    }
+
+    // Use shared world if provided, otherwise create isolated one (backward compat)
+    if (sharedWorld) {
+      this.world = sharedWorld;
+    } else {
+      this.world = new WorldModelImpl('garden');
+    }
+    this.registry = new AgentRegistryImpl(sharedStream);
     this.perception = new SemanticPerception(this.world, this);
-    this.stream = undefined;
+    this.stream = sharedStream;
   }
 
-  get id(): string { return this.id; }
-  get name(): string { return this.name; }
-  get worldId(): string { return this.worldId; }
-  get position(): Vec3 { return this.position; }
-  get rotation(): Quat { return this.rotation; }
-  get bounds(): ReturnType<typeof boundingBoxFromCenterSize> { return this.bounds; }
-  get properties(): Record<string, unknown> { return this.properties; }
-  get capabilities(): string[] { return this.capabilities; }
-  get state(): 'idle' | 'moving' | 'looking' | 'interacting' | 'observing' { return this.state; }
+  get state(): 'idle' | 'moving' | 'looking' | 'interacting' | 'observing' { return this._state; }
 
   setState(state: 'idle' | 'moving' | 'looking' | 'interacting' | 'observing'): void {
-    this.state = state;
+    this._state = state;
+  }
+
+  setPosition(position: Vec3): void {
+    this.position = position;
+    this.bounds = boundingBoxFromCenterSize(this.position, vec3(0.2, 1.8, 0.2));
+  }
+
+  setViewpoint(viewpoint: Vec3): void {
+    this._viewpoint = viewpoint;
   }
 
   register(): void {
@@ -99,208 +138,77 @@ export class AgentImpl implements Agent {
   }
 
   observe(): Promise<string[]> {
-    return this.perception.observe('garden');
+    return this.perception.observe(this.id);
   }
 
   inspect(entityId: string): Promise<{ entity: { id: string; name: string; type: string; position: Vec3; rotation: Quat; properties: Record<string, unknown>; capabilities: string[] }; relationships: Relationship[] }> {
-    return this.perception.inspect(entityId);
+    return this.perception.inspect(this.id, entityId);
   }
 
-  selectPerceptionStream(agentId: string): Promise<PerceptionStreamSelection> {
-    return this.perception.selectPerceptionStream(agentId);
+  selectPerceptionStream(): Promise<{ ok: boolean; stream?: ExperienceStream; error?: string }> {
+    return this.perception.selectPerceptionStream(this.id);
   }
-
-  getWorldModel(): WorldModel { return this.world; }
-  getAgentRegistry(): AgentRegistry { return this.registry; }
-  getStream(): ExperienceStream | undefined { return this.stream; }
 }
 
-export class WorldModelImpl implements WorldModel {
-  private readonly entities = new Map<string, WorldEntity>();
-  private readonly occupancies = new Map<string, Occupancy>();
-  private readonly relationships = new Map<string, Relationship[]>();
-  private readonly agentRegistry = new AgentRegistryImpl();
-  private readonly mutex = new Mutex();
-  private readonly stream?: ExperienceStream;
+export function createAgent(options: AgentOptions, sharedWorld?: WorldModel, sharedStream?: ExperienceStream): { agent: AgentImpl } {
+  const agent = new AgentImpl(options, sharedWorld, sharedStream);
+  return { agent };
+}
 
-  constructor(
-    readonly worldId: string,
-    stream?: ExperienceStream,
-  ) {
-    this.stream = stream;
-  }
-
-  registerEntity(spec: EntitySpec): void {
-    this.entities.set(spec.id, {
-      id: spec.id,
-      name: spec.name,
-      type: spec.type,
-      position: spec.position,
-      rotation: spec.rotation,
-      bounds: spec.bounds,
-      properties: spec.properties,
-      capabilities: spec.capabilities,
-    });
-  }
-
-  registerAgentEntity(agent: AgentImpl): void {
-    this.entities.set(agent.id, {
-      id: agent.id,
-      name: agent.name,
-      type: 'agent',
-      position: agent.position,
-      rotation: agent.rotation,
-      bounds: boundingBoxFromCenterSize(agent.position, vec3(0.2, 1.8, 0.2)),
-      properties: { sessionId: agent.sessionId },
-      capabilities: ['inspectable'],
-    });
-  }
-
-  removeEntity(id: string): void {
-    this.entities.delete(id);
-  }
-
-  getEntity(id: string): WorldEntity | undefined {
-    return this.entities.get(id);
-  }
-
-  hasEntity(id: string): boolean {
-    return this.entities.has(id);
-  }
-
-  updateEntityPosition(id: string, position: Vec3): void {
-    const entity = this.entities.get(id);
-    if (!entity) return;
-    entity.position = { x: position.x, y: position.y, z: position.z };
-  }
-
-  entityIds(): string[] {
-    return [...this.entities.keys()];
-  }
-
-  entitiesNear(position: Vec3, radius: number): string[] {
-    const results: string[] = [];
-    for (const entity of this.entities.values()) {
-      const dx = entity.position.x - position.x;
-      const dy = entity.position.y - position.y;
-      const dz = entity.position.z - position.z;
-      if (dx * dx + dy * dy + dz * dz <= radius * radius) {
-        results.push(entity.id);
-      }
+/**
+ * Helper to compute entities within perception radius.
+ */
+export function entitiesInRadius(world: WorldModel, position: Vec3, radius: number): string[] {
+  const results: string[] = [];
+  for (const entity of world.entities()) {
+    const dx = entity.position.x - position.x;
+    const dy = entity.position.y - position.y;
+    const dz = entity.position.z - position.z;
+    if (dx * dx + dy * dy + dz * dz <= radius * radius) {
+      results.push(entity.id);
     }
-    return results;
   }
-
-  relationshipsFor(...ids: string[]): Relationship[] {
-    const results: Relationship[] = [];
-    for (const rel of this.relationships.values()) {
-      if (rel.subject === ids[0] || rel.object === ids[0]) results.push(rel);
-    }
-    return results;
-  }
-
-  addRelationship(rel: Relationship): void {
-    this.relationships.set(relKey, [...(this.relationships.get(relKey) ?? []), rel]);
-  }
-
-  addOccupancy(occupancy: { kind: string; subject: string; object: string }): void {
-    this.occupancies.set(`${occupancy.subject}:${occupancy.object}`, occupancy);
-  }
-
-  occupancies(): { kind: string; subject: string; object: string }[] {
-    return [...this.occupancies.values()];
-  }
-
-  getAgentRegistry(): AgentRegistry {
-    return this.agentRegistry;
-  }
-
-  getStream(): ExperienceStream | undefined {
-    return this.stream;
-  }
-
-  setStream(stream: ExperienceStream): void {
-    this.stream = stream;
-  }
+  return results;
 }
 
-export interface Vec3 {
-  x: number;
-  y: number;
-  z: number;
+/**
+ * Helper to compute relationships for given entity IDs.
+ */
+export function relationshipsFor(world: WorldModel, ...ids: string[]): Relationship[] {
+  const results: Relationship[] = [];
+  for (const rel of world.relationships()) {
+    if (rel.subject === ids[0] || rel.object === ids[0]) results.push(rel);
+  }
+  return results;
 }
 
-export interface Quat {
-  x: number;
-  y: number;
-  z: number;
-  w: number;
+/**
+ * Helper to add a relationship to the world.
+ */
+export function addRelationship(world: WorldModel, rel: Relationship): void {
+  world.addRelationship(rel);
 }
 
-export function vec3(x: number, y: number, z: number): Vec3 {
-  return { x, y, z };
+/**
+ * Helper to add occupancy for an agent entity.
+ */
+export function addOccupancy(world: WorldModel, subject: string, object?: string): void {
+  const entranceId = world.getDefaultEntranceId() ?? 'default-entrance';
+  world.addOccupancy({ kind: 'occupies', subject, object: object || entranceId });
 }
 
-export function vec3FromLike(value: unknown): Vec3 | undefined {
-  if (typeof value !== 'object' || value === null) return undefined;
-  const v = value as { x?: number; y?: number; z?: number };
-  return v.x !== undefined && v.y !== undefined && v.z !== undefined ? v : undefined;
-}
-
-export function addVec3(a: Vec3, b: Vec3): Vec3 {
-  return { x: a.x + b.x, y: a.y + b.y, z: a.z + b.z };
-}
-
-export function subVec3(a: Vec3, b: Vec3): Vec3 {
-  return { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z };
-}
-
-export function distVec3(a: Vec3, b: Vec3): number {
+/**
+ * Compute distance between two Vec3 values.
+ */
+export function distance(a: Vec3, b: Vec3): number {
   const dx = a.x - b.x;
   const dy = a.y - b.y;
   const dz = a.z - b.z;
   return Math.sqrt(dx * dx + dy * dy + dz * dz);
 }
 
-export function quatFromVec3(forward: Vec3): Quat {
-  // Forward vector -> unit quaternion, identity when forward is zero.
-  const len = Math.hypot(forward.x, forward.y, forward.z);
-  if (len < 1e-6) return { x: 0, y: 0, z: 0, w: 1 };
-  const nx = forward.x / len;
-  const ny = forward.y / len;
-  const nz = forward.z / len;
-  const half = Math.asin(Math.min(1, Math.max(-1, ny)));
-  return { x: nx * half, y: half, z: nz * half, w: Math.cos(half) };
-}
-
-export function defaultRotation(): Vec3 {
-  return vec3(0, 0, -1);
-}
-
-export function boundingBoxFromCenterSize(center: Vec3, size: Vec3): { min: Vec3; max: Vec3; center: Vec3; size: Vec3 } {
-  return {
-    min: { x: center.x - size.x / 2, y: center.y - size.y / 2, z: center.z - size.z / 2 },
-    max: { x: center.x + size.x / 2, y: center.y + size.y / 2, z: center.z + size.z / 2 },
-    center,
-    size,
-  };
-}
-
-export function isRelationship(value: unknown): value is Relationship {
-  if (typeof value !== 'object' || value === null) return false;
-  const rel = value as { kind: unknown; subject: unknown; object: unknown };
-  return (
-    typeof rel.kind === 'string' &&
-    (RELATIONSHIP_KINDS as readonly string[]).includes(rel.kind) &&
-    typeof rel.subject === 'string' &&
-    typeof rel.object === 'string'
-  );
-}
-
 /**
- * Return a canonical, order-independent key for a relationship so that two
- * relationships that differ only in the order of subject/object are treated as
- * the same edge. This keeps lookups stable regardless of registration order.
+ * Canonical key for a relationship.
  */
 export function relationshipKey(rel: Relationship): string {
   const a = rel.subject;

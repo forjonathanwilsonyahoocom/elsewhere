@@ -49,7 +49,10 @@ export function boundingBoxFromCenterSize(center: Vec3, size: Vec3): { min: Vec3
 export function vec3FromLike(value: unknown): Vec3 | undefined {
   if (typeof value !== 'object' || value === null) return undefined;
   const v = value as { x?: number; y?: number; z?: number };
-  return v.x !== undefined && v.y !== undefined && v.z !== undefined ? v : undefined;
+  if (v.x !== undefined && v.y !== undefined && v.z !== undefined) {
+    return { x: v.x, y: v.y, z: v.z } as Vec3;
+  }
+  return undefined;
 }
 
 export function addVec3(a: Vec3, b: Vec3): Vec3 {

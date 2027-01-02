@@ -6,7 +6,7 @@ import { SemanticPerception } from './agent/Perception';
 import { AgentActions } from './agent/Actions';
 import { SceneGraphImpl, makeBoxMesh } from './scene/scene';
 import { Mutex } from './utils/Mutex';
-import { vec3, quatFromVec3 } from './world/WorldModel';
+import { vec3, quatFromVec3 } from './world/Vec';
 
 /**
  * Minimal entry / harness (§Milestone 1A step 9).
@@ -46,7 +46,6 @@ export function createHarness(domElement: HTMLElement): Promise<ElsewhereHarness
     viewpoint: vec3(0, 0, -1),
     capabilities: { canMove: true, canLook: true, canInteract: true, canObserve: true },
     worldId: 'elsewhere-1',
-    sessionId: 'demo-session',
   });
 
   const actions = new AgentActions(mutex, agent, world, stream);
@@ -83,7 +82,7 @@ export function createHarness(domElement: HTMLElement): Promise<ElsewhereHarness
     // --- Demo: agent observes, moves, looks, interacts ----------------------
     async runDemo() {
       const observation = await perception.observe(agent.id);
-      console.log(`[elsewhere] Agent observed ${observation.entities.length} entities: ${observation.entities.join(', ')}`);
+      console.log(`[elsewhere] Agent observed ${observation.length} entities: ${observation.join(', ')}`);
 
       const lookResult = await actions.lookAt('floating-lantern');
       console.log(`[elsewhere] ${lookResult.message}`);

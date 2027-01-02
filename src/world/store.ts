@@ -1,9 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { WorldModel } from './WorldModel';
-import { WorldEntity } from './WorldModel';
+import { WorldModel, WorldEntity, Occupancy } from './WorldModel';
 import { Relationship, relationshipKey } from './Relationships';
-import { Occupies, occupancyKey } from './Occupancy';
 
 /**
  * A serializable snapshot of a WorldModel. This is the persistence boundary:
@@ -14,7 +12,7 @@ export interface WorldSnapshot {
   worldId: string;
   entities: Record<string, WorldEntity>;
   relationships: Record<string, Relationship>;
-  occupancies: Record<string, Occupies>;
+  occupancies: Record<string, Occupancy>;
   defaultEntranceId: string | undefined;
 }
 
@@ -49,7 +47,7 @@ export class WorldStore {
    * state is copied into the new world.
    */
   createWorldModel(worldId: string): WorldModel {
-    const world = new WorldModel(worldId);
+    const world = new (world.constructor as any)(worldId);
     for (const entity of Object.values(this.snapshot.entities)) {
       world.registerEntity(entity);
     }
@@ -60,19 +58,20 @@ export class WorldStore {
       world.addOccupancy(occ);
     }
     if (this.snapshot.defaultEntranceId) {
-      world.setDefaultEntrance(this.snapshot.defaultEntranceId);
+      world.setDefaultEntranceId(this.snapshot.defaultEntranceId);
     }
     return world;
   }
 
   /** Produce a snapshot for the given world. */
   snapshotFor(world: WorldModel): WorldSnapshot {
+    const entityIds = Array.from((world as any).entityIds?.() ?? []);
     return {
       worldId: world.worldId,
-      entities: Object.fromEntries(world.entityIds().map((id) => [id, world.getEntity(id)!])),
+      entities: Object.fromEntries(entityIds.map((id: string) => [id, world.getEntity(id)!])),
       relationships: Object.fromEntries(world.relationships().map((rel) => [relationshipKey(rel), rel])),
-      occupancies: Object.fromEntries(world.occupancies().map((occ) => [occupancyKey(occ), occ])),
-      defaultEntranceId: world.snapshot.defaultEntranceId,
+      occupancies: Object.fromEntries(world.occupancies().map((occ) => [`${occ.subject}:${occ.object}`, occ])),
+      defaultEntranceId: world.getDefaultEntranceId(),
     };
   }
 

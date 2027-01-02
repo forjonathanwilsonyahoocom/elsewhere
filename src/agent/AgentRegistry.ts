@@ -18,9 +18,10 @@ export class AgentRegistryImpl implements AgentRegistry {
   constructor(private readonly stream?: ExperienceStream) {}
 
   register(options: AgentOptions): AgentImpl {
-    const { agent } = createAgent(options, this.stream);
+    const { agent } = createAgent(options);
     this.registeredAgents.set(agent.id, agent);
-    // Emit agent-registered event
+    // GAP 6 fix: emit agent-created BEFORE agent-registered
+    this.stream?.emitActor('agent', agent.id, 'agent-created', undefined, { name: agent.name });
     this.stream?.emitActor('agent', agent.id, 'agent-registered', undefined, { name: agent.name });
     return agent;
   }
