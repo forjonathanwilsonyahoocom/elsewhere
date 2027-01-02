@@ -20,6 +20,7 @@ function setupAgent() {
     position: vec3(0, 1.6, 6),
     viewpoint: vec3(0, 0, -1),
   });
+  agent.setViewpoint(vec3(0, 0, -1));
   const perception = new SemanticPerception(world, stream);
   const actions = new AgentActions(mutex, agent, world, stream);
   const dispatcher = createToolDispatcher(agent, perception, actions);
@@ -52,8 +53,8 @@ describe('AgentActions', () => {
     const result = await actions.lookAt('floating-lantern');
     expect(result.ok).toBe(true);
     // Lantern is at (0, 1.5, 0); agent at (0, 1.6, 6). Direction should point toward -z.
-    expect(agent.viewpoint.z).toBeLessThan(0);
-    expect(Math.abs(agent.viewpoint.z)).toBeGreaterThan(0.9);
+    expect(agent.getViewpoint()!.z).toBeLessThan(0);
+    expect(Math.abs(agent.getViewpoint()!.z)).toBeGreaterThan(0.9);
   });
 
   it('lookAt is rejected for unknown entities', async () => {

@@ -1,24 +1,25 @@
 import { describe, it, expect } from 'vitest';
-import { WorldModel } from '../src/world/WorldModel';
-import { vec3, vec3FromLike, addVec3, subVec3, distVec3, boundingBoxFromCenterSize, defaultRotation } from '../src/world/WorldModel';
+import { WorldModelImpl } from '../src/world/WorldModel';
+import { vec3, vec3FromLike, addVec3, subVec3, boundingBoxFromCenterSize, defaultRotation, quatFromVec3 } from '../src/world/WorldModel';
+import { distVec3 } from '../src/world/Vec';
 import { Relationship, isRelationship, relationshipKey } from '../src/world/Relationships';
 import { Universe } from '../src/universe/Universe';
 
 describe('WorldModel', () => {
   it('registers and retrieves entities', () => {
-    const world = new WorldModel();
-    const entity = world.registerEntity({
+    const world = new WorldModelImpl('w');
+    world.registerEntity({
       id: 'a',
       name: 'Alpha',
       type: 'artifact',
       position: vec3(1, 2, 3),
-      rotation: defaultRotation(),
+      rotation: quatFromVec3(defaultRotation()),
       bounds: boundingBoxFromCenterSize(vec3(1, 2, 3), vec3(1, 1, 1)),
       properties: {},
       capabilities: ['inspectable'],
     });
 
-    expect(entity.id).toBe('a');
+    expect(world.getEntity('a')?.id).toBe('a');
     expect(world.hasEntity('a')).toBe(true);
     expect(world.getEntity('a')?.name).toBe('Alpha');
     expect(world.entityIds()).toEqual(['a']);
@@ -26,10 +27,10 @@ describe('WorldModel', () => {
   });
 
   it('removes an entity and its relationships', () => {
-    const world = new WorldModel();
+    const world = new WorldModelImpl('w');
     world.registerEntity({
       id: 'a', name: 'A', type: 'place', position: vec3(0, 0, 0),
-      rotation: defaultRotation(), bounds: boundingBoxFromCenterSize(vec3(0, 0, 0), vec3(1, 1, 1)),
+      rotation: quatFromVec3(defaultRotation()), bounds: boundingBoxFromCenterSize(vec3(0, 0, 0), vec3(1, 1, 1)),
       properties: {}, capabilities: [],
     });
     world.addRelationship({ kind: 'contains', subject: 'a', object: 'b' });
@@ -39,7 +40,7 @@ describe('WorldModel', () => {
   });
 
   it('rejects invalid relationships', () => {
-    const world = new WorldModel();
+    const world = new WorldModelImpl('w');
 
     expect(() =>
       world.addRelationship({
@@ -58,24 +59,24 @@ describe('WorldModel', () => {
   });
 
   it('computes relationships for an entity and related ids', () => {
-    const world = new WorldModel();
-    world.registerEntity({ id: 'a', name: 'A', type: 'place', position: vec3(0, 0, 0), rotation: defaultRotation(), bounds: boundingBoxFromCenterSize(vec3(0, 0, 0), vec3(1, 1, 1)), properties: {}, capabilities: [] });
-    world.registerEntity({ id: 'b', name: 'B', type: 'place', position: vec3(0, 0, 0), rotation: defaultRotation(), bounds: boundingBoxFromCenterSize(vec3(0, 0, 0), vec3(1, 1, 1)), properties: {}, capabilities: [] });
+    const world = new WorldModelImpl('w');
+    world.registerEntity({ id: 'a', name: 'A', type: 'place', position: vec3(0, 0, 0), rotation: quatFromVec3(defaultRotation()), bounds: boundingBoxFromCenterSize(vec3(0, 0, 0), vec3(1, 1, 1)), properties: {}, capabilities: [] });
+    world.registerEntity({ id: 'b', name: 'B', type: 'place', position: vec3(0, 0, 0), rotation: quatFromVec3(defaultRotation()), bounds: boundingBoxFromCenterSize(vec3(0, 0, 0), vec3(1, 1, 1)), properties: {}, capabilities: [] });
     world.addRelationship({ kind: 'adjacentTo', subject: 'a', object: 'b' });
     expect(world.relationshipsFor('a')).toHaveLength(1);
     expect(world.relatedEntityIds('a').sort()).toEqual(['a', 'b']);
   });
 
   it('finds entities near a position', () => {
-    const world = new WorldModel();
-    world.registerEntity({ id: 'near', name: 'Near', type: 'place', position: vec3(0, 0, 0), rotation: defaultRotation(), bounds: boundingBoxFromCenterSize(vec3(0, 0, 0), vec3(1, 1, 1)), properties: {}, capabilities: [] });
-    world.registerEntity({ id: 'far', name: 'Far', type: 'place', position: vec3(100, 0, 0), rotation: defaultRotation(), bounds: boundingBoxFromCenterSize(vec3(100, 0, 0), vec3(1, 1, 1)), properties: {}, capabilities: [] });
+    const world = new WorldModelImpl('w');
+    world.registerEntity({ id: 'near', name: 'Near', type: 'place', position: vec3(0, 0, 0), rotation: quatFromVec3(defaultRotation()), bounds: boundingBoxFromCenterSize(vec3(0, 0, 0), vec3(1, 1, 1)), properties: {}, capabilities: [] });
+    world.registerEntity({ id: 'far', name: 'Far', type: 'place', position: vec3(100, 0, 0), rotation: quatFromVec3(defaultRotation()), bounds: boundingBoxFromCenterSize(vec3(100, 0, 0), vec3(1, 1, 1)), properties: {}, capabilities: [] });
     expect(world.entitiesNear(vec3(0, 0, 0), 10)).toEqual(['near']);
   });
 
   it('clears all state', () => {
-    const world = new WorldModel();
-    world.registerEntity({ id: 'a', name: 'A', type: 'place', position: vec3(0, 0, 0), rotation: defaultRotation(), bounds: boundingBoxFromCenterSize(vec3(0, 0, 0), vec3(1, 1, 1)), properties: {}, capabilities: [] });
+    const world = new WorldModelImpl('w');
+    world.registerEntity({ id: 'a', name: 'A', type: 'place', position: vec3(0, 0, 0), rotation: quatFromVec3(defaultRotation()), bounds: boundingBoxFromCenterSize(vec3(0, 0, 0), vec3(1, 1, 1)), properties: {}, capabilities: [] });
     world.clear();
     expect(world.occupancySize()).toBe(0);
   });

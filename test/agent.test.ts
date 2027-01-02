@@ -16,7 +16,7 @@ describe('AgentImpl', () => {
     const agent = new AgentImpl({ id: 'a', name: 'A', worldId: 'w' });
     expect(agent.position).toEqual(vec3(0, 1.6, 0));
     expect(agent.rotation).toEqual(quatFromVec3(defaultRotation()));
-    expect(agent.viewpoint).toEqual(vec3(0, 0, -1));
+    expect(agent.getViewpoint()).toEqual(vec3(0, 0, -1));
     expect(agent.state).toBe('idle');
   });
 
@@ -30,16 +30,16 @@ describe('AgentImpl', () => {
     agent.setPosition(vec3(4, 5, 6));
     expect(agent.position).toEqual(vec3(4, 5, 6));
     agent.setViewpoint(vec3(1, 0, 0));
-    expect(agent.viewpoint).toEqual(vec3(1, 0, 0));
-    agent.setState('approaching');
-    expect(agent.state).toBe('approaching');
+    expect(agent.getViewpoint()).toEqual(vec3(1, 0, 0));
+    agent.setState('moving');
+    expect(agent.state).toBe('moving');
   });
 
   it('creates an agent and emits an agent-created event', () => {
     const stream = new ExperienceStream('w', 's');
     const spy = vi.fn();
     stream.subscribe(spy);
-    const { agent } = createAgent({ id: 'a', name: 'A', worldId: 'w' }, stream);
+    const { agent } = createAgent({ id: 'a', name: 'A', worldId: 'w' }, undefined, stream);
     expect(agent.id).toBe('a');
     expect(spy).toHaveBeenCalledTimes(1);
     expect(spy.mock.calls[0][0].kind).toBe('agent-created');

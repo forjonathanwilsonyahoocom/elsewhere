@@ -90,13 +90,12 @@ function dispatchTool(
     }
 
     case 'capture_view': {
-      // Placeholder: captureView not yet implemented on SemanticPerception
-      return Promise.resolve({
-        ok: false,
+      // captureView returns raw visual data from the agent's current viewpoint
+      return perception.captureView(agent.id).then((res) => ({
+        ok: true,
         tool: 'capture_view',
-        result: undefined,
-        error: 'capture_view not yet implemented',
-      });
+        result: res,
+      }));
     }
 
     // --- Action tools --------------------------------------------------------

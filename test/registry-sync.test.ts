@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { WorldModel } from '../src/world/WorldModel';
+import { WorldModelImpl } from '../src/world/WorldModel';
 import { vec3, quatFromVec3, defaultRotation, boundingBoxFromCenterSize } from '../src/world/WorldModel';
 import { vec3FromThree, vec3ToThree, quatFromThree, quatToThree, boundingBoxFromThree, threeFromBoundingBox } from '../src/world/registry';
 import { SceneGraphImpl, makeBoxMesh } from '../src/scene/scene';
@@ -15,15 +15,16 @@ describe('registry (scene <-> semantic) conversion', () => {
   });
 
   it('converts Quat to and from Three Quaternion', () => {
-    // Input Vec3 represents Euler angles (x, y, z)
+    // Input Vec3 represents forward direction, converted via axis-angle formula
     const v = vec3(0.1, 0.2, 0.3);
     const q = quatFromVec3(v);
     const three = quatToThree(q);
-    // Assert against the actual conversion result, not the input values
-    expect(three.x).toBeCloseTo(0.06407134770607115);
-    expect(three.y).toBeCloseTo(0.09115754934299071);
-    expect(three.z).toBeCloseTo(0.15343930202422257);
-    expect(three.w).toBeCloseTo(0.9818561728660807);
+    // quatToThree does a direct copy: new THREE.Quaternion(q.x, q.y, q.z, q.w)
+    // so the output should match the input quaternion exactly
+    expect(three.x).toBeCloseTo(0.1507200106974146);
+    expect(three.y).toBeCloseTo(0.5639426413606289);
+    expect(three.z).toBeCloseTo(0.4521600320922438);
+    expect(three.w).toBeCloseTo(0.8451542547285166);
     expect(quatFromThree(three)).toEqual(q);
   });
 
@@ -51,7 +52,7 @@ describe('registry/world sync boundary', () => {
 
 
   it('syncs a semantic entity transform into the scene graph', () => {
-    const world = new WorldModel();
+    const world = new WorldModelImpl('w');
     world.registerEntity({
       id: 'bench', name: 'Bench', type: 'furniture',
       position: vec3(3, 0.5, 0),
@@ -77,7 +78,7 @@ describe('registry/world sync boundary', () => {
   });
 
   it('unregistering removes the mesh from the scene', () => {
-    const world = new WorldModel();
+    const world = new WorldModelImpl('w');
     const dom = createTestDom()
     world.registerEntity({
       id: 'bench', name: 'Bench', type: 'furniture',

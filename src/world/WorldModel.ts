@@ -11,6 +11,7 @@ import { Relationship, relationshipKey } from './Relationships';
 import { ExperienceStream } from '../events/ExperienceStream';
 import { AgentImpl } from '../agent/Agent';
 import { AgentRegistry, AgentRegistryImpl } from '../agent/AgentRegistry';
+import type { WorldStore } from './store';
 
 /**
  * The semantic world model is authoritative for entity identity, meaning,
@@ -38,6 +39,24 @@ export interface WorldModel {
   setStream(stream: ExperienceStream): void;
   entities(): Iterable<WorldEntity>;
   getDefaultEntranceId(): string | undefined;
+  /** Number of entities in the world. */
+  readonly size: number;
+  /** All entity IDs. */
+  entityIds(): string[];
+  /** Persist this world to a store. */
+  persist(store: WorldStore): void;
+  /** Clear all state (entities, relationships, occupancies). */
+  clear(): void;
+  /** Related entity IDs for a given entity (including itself). */
+  relatedEntityIds(id: string): string[];
+  /** Space/entrance an entity occupies. */
+  spaceOfEntity(id: string): { kind: string; subject: string; object: string } | undefined;
+  /** Occupants of a given space. */
+  occupantsInSpace(spaceId: string): { kind: string; subject: string; object: string }[];
+  /** Number of occupancies. */
+  occupancySize(): number;
+  /** Alias for setDefaultEntranceId (backward compat). */
+  setDefaultEntrance(id: string): void;
 }
 
 export interface EntitySpec {
@@ -73,6 +92,7 @@ export class WorldModelImpl implements WorldModel {
   private readonly _occupancies = new Map<string, Occupancy>();
   private readonly _relationships = new Map<string, Relationship[]>();
   private readonly agentRegistry = new AgentRegistryImpl();
+  private readonly _agentRefs = new Map<string, AgentImpl>();
   private _stream?: ExperienceStream;
   private _defaultEntranceId?: string;
 
@@ -97,6 +117,8 @@ export class WorldModelImpl implements WorldModel {
   }
 
   registerAgentEntity(agent: AgentImpl): void {
+    // Wire the world to the agent so its perception uses the shared stream
+    (agent as any).setWorld?.(this);
     this._entities.set(agent.id, {
       id: agent.id,
       name: agent.name,
@@ -107,13 +129,32 @@ export class WorldModelImpl implements WorldModel {
       properties: { sessionId: (agent as any).sessionId },
       capabilities: ['inspectable'],
     });
+    // Store reference to the agent for position sync
+    this._agentRefs.set(agent.id, agent);
     // GAP 1 fix: add occupancy on registration
     const entranceId = this.getDefaultEntranceId() ?? 'default-entrance';
     this.addOccupancy({ kind: 'occupies', subject: agent.id, object: entranceId });
   }
 
-  removeEntity(id: string): void {
+  removeEntity(id: string): boolean {
+    const exists = this._entities.has(id);
     this._entities.delete(id);
+    // Clean up occupancies for removed entity
+    for (const [key, occ] of this._occupancies) {
+      if (occ.subject === id) this._occupancies.delete(key);
+    }
+    // Clean up relationships involving this entity
+    for (const [key, rels] of this._relationships) {
+      const filtered = rels.filter(r => r.subject !== id && r.object !== id);
+      if (filtered.length === 0) {
+        this._relationships.delete(key);
+      } else {
+        this._relationships.set(key, filtered);
+      }
+    }
+    // Remove agent reference if present
+    this._agentRefs.delete(id);
+    return exists;
   }
 
   getEntity(id: string): WorldEntity | undefined {
@@ -128,6 +169,15 @@ export class WorldModelImpl implements WorldModel {
     const entity = this._entities.get(id);
     if (!entity) return;
     entity.position = { x: position.x, y: position.y, z: position.z };
+    // Sync back to agent if registered as an agent entity
+    const agent = this._agentRefs.get(id);
+    if (agent) {
+      agent.position = { x: position.x, y: position.y, z: position.z };
+    }
+    // Emit agent-moved event for stream subscribers
+    this._stream?.emitActor('agent', id, 'agent-moved', undefined, {
+      position: { x: position.x, y: position.y, z: position.z },
+    });
   }
 
   entityIds(): string[] {
@@ -161,7 +211,7 @@ export class WorldModelImpl implements WorldModel {
 
   relationshipsFor(...ids: string[]): Relationship[] {
     const results: Relationship[] = [];
-    for (const [key, rels] of this._relationships) {
+    for (const [_key, rels] of this._relationships) {
       for (const rel of rels) {
         if (rel.subject === ids[0] || rel.object === ids[0]) {
           results.push(rel);
@@ -181,6 +231,10 @@ export class WorldModelImpl implements WorldModel {
   }
 
   addRelationship(rel: Relationship): void {
+    // Validate relationship before adding
+    if (!isRelationship(rel)) {
+      throw new Error(`Invalid relationship: ${JSON.stringify(rel)}`);
+    }
     // GAP 9 fix: use relationshipKey(rel) instead of relKey
     const _key = relationshipKey(rel);
     this._relationships.set(_key, [...(this._relationships.get(_key) ?? []), rel]);
@@ -205,12 +259,62 @@ export class WorldModelImpl implements WorldModel {
   setStream(stream: ExperienceStream): void {
     this._stream = stream;
   }
+
+  /** Number of entities in the world. */
+  get size(): number {
+    return this._entities.size;
+  }
+
+  persist(store: WorldStore): void {
+    store.save(this);
+  }
+
+  clear(): void {
+    this._entities.clear();
+    this._occupancies.clear();
+    this._relationships.clear();
+  }
+
+  relatedEntityIds(id: string): string[] {
+    const results = new Set<string>();
+    results.add(id);
+    for (const rels of this._relationships.values()) {
+      for (const rel of rels) {
+        if (rel.subject === id) results.add(rel.object);
+        if (rel.object === id) results.add(rel.subject);
+      }
+    }
+    return [...results];
+  }
+
+  spaceOfEntity(id: string): { kind: string; subject: string; object: string } | undefined {
+    for (const occ of this._occupancies.values()) {
+      if (occ.subject === id) return occ;
+    }
+    return undefined;
+  }
+
+  occupantsInSpace(spaceId: string): { kind: string; subject: string; object: string }[] {
+    const results: { kind: string; subject: string; object: string }[] = [];
+    for (const occ of this._occupancies.values()) {
+      if (occ.object === spaceId) results.push(occ);
+    }
+    return results;
+  }
+
+  occupancySize(): number {
+    return this._occupancies.size;
+  }
+
+  setDefaultEntrance(id: string): void {
+    this.setDefaultEntranceId(id);
+  }
 }
 
 export function vec3FromLike(value: unknown): Vec3 | undefined {
   if (typeof value !== 'object' || value === null) return undefined;
   const v = value as { x?: number; y?: number; z?: number };
-  return v.x !== undefined && v.y !== undefined && v.z !== undefined ? v : undefined;
+  return v.x !== undefined && v.y !== undefined && v.z !== undefined ? (v as Vec3) : undefined;
 }
 
 export function addVec3(a: Vec3, b: Vec3): Vec3 {

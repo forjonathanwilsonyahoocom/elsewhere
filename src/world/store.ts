@@ -1,6 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { WorldModel, WorldEntity, Occupancy } from './WorldModel';
+import { WorldModel, WorldEntity, Occupancy, WorldModelImpl } from './WorldModel';
 import { Relationship, relationshipKey } from './Relationships';
 
 /**
@@ -47,7 +47,7 @@ export class WorldStore {
    * state is copied into the new world.
    */
   createWorldModel(worldId: string): WorldModel {
-    const world = new (world.constructor as any)(worldId);
+    const world = new WorldModelImpl(worldId);
     for (const entity of Object.values(this.snapshot.entities)) {
       world.registerEntity(entity);
     }
@@ -65,12 +65,12 @@ export class WorldStore {
 
   /** Produce a snapshot for the given world. */
   snapshotFor(world: WorldModel): WorldSnapshot {
-    const entityIds = Array.from((world as any).entityIds?.() ?? []);
+    const entityIds = Array.from((world as any).entityIds?.() ?? []) as string[];
     return {
       worldId: world.worldId,
-      entities: Object.fromEntries(entityIds.map((id: string) => [id, world.getEntity(id)!])),
-      relationships: Object.fromEntries(world.relationships().map((rel) => [relationshipKey(rel), rel])),
-      occupancies: Object.fromEntries(world.occupancies().map((occ) => [`${occ.subject}:${occ.object}`, occ])),
+      entities: Object.fromEntries(entityIds.map((id) => [id, world.getEntity(id)!]) as Iterable<[string, WorldEntity]>),
+      relationships: Object.fromEntries(world.relationships().map((rel) => [relationshipKey(rel), rel]) as [string, Relationship][]),
+      occupancies: Object.fromEntries(world.occupancies().map((occ) => [`${occ.subject}:${occ.object}`, occ]) as [string, Occupancy][]),
       defaultEntranceId: world.getDefaultEntranceId(),
     };
   }

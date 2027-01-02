@@ -14,6 +14,9 @@ export class Universe {
     // Create an empty event stream for this world (no session yet)
     const stream = new ExperienceStream(defaultId);
 
+    // Wire the stream to the world before adding it to the map
+    world.setStream(stream);
+
     this.worlds.set(defaultId, { world, stream });
   }
 
@@ -46,6 +49,8 @@ export class Universe {
     if (!src) throw new Error(`Source world ${sourceId} not found`);
     const { world: newWorld } = bootstrapWorld({ worldId: id });
     const stream = new ExperienceStream(id);
+    // Wire the stream to the world before adding it to the map
+    newWorld.setStream(stream);
     this.worlds.set(id, { world: newWorld, stream });
   }
 

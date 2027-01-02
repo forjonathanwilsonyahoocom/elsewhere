@@ -93,6 +93,7 @@ export function bootstrapWorld(options: BootstrapOptions): BootstrapResult {
 
 
   const world = new WorldModelImpl(options.worldId);
+  world.setDefaultEntranceId('garden');
   const entityIds: string[] = [];
 
   for (const spec of [garden, lantern, bench, statue, light]) {

@@ -48,7 +48,7 @@ server.post('/agents/:sessionId', async (req, reply) => {
     if (!agent) {
 
       const spec: AgentOptions = {
-        id: id ?? `agent-${name}-${uuidv4()}`,
+        id: id ?? name!,
         worldId: worldId ?? 'default',
         name: name ?? `Agent-${uuidv4().slice(0, 6)}`,
         capabilities: capabilities ?? { canMove: true, canLook: true, canInteract: true, canObserve: true },

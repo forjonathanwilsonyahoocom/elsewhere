@@ -41,7 +41,9 @@ export interface Agent {
   unregister(): void;
   observe(): Promise<string[]>;
   inspect(entityId: string): Promise<{ entity: { id: string; name: string; type: string; position: Vec3; rotation: Quat; properties: Record<string, unknown>; capabilities: string[] }; relationships: Relationship[] }>;
-  selectPerceptionStream(targetAgentId: string): Promise<{ ok: boolean; stream?: ExperienceStream; error?: string }>;
+  selectPerceptionStream(targetAgentId: string): Promise<{ ok: boolean; stream?: ExperienceStream; error?: string; unsubscribe?: () => void }>;
+  /** Wire the semantic world to this agent's perception. */
+  setWorld(world: WorldModel): void;
 }
 
 export class AgentImpl implements Agent {
@@ -55,7 +57,7 @@ export class AgentImpl implements Agent {
   readonly capabilities: CapabilityFlags;
 
   private _state: 'idle' | 'moving' | 'looking' | 'interacting' | 'observing' = 'idle';
-  private _viewpoint: Vec3 | undefined = undefined;
+  private _viewpoint: Vec3 | undefined;
 
   /** Get the current viewpoint direction. */
   getViewpoint(): Vec3 | undefined {
@@ -63,11 +65,11 @@ export class AgentImpl implements Agent {
   }
 
   /** Shared world model (may be shared across agents). */
-  readonly world: WorldModel;
+  world: WorldModel;
   /** Agent-specific registry (kept for backward compat, but uses shared world when available). */
   readonly registry: AgentRegistry;
   /** Perception module. */
-  readonly perception: SemanticPerception;
+  perception: SemanticPerception;
   /** Optional event stream for this agent. */
   readonly stream?: ExperienceStream;
 
@@ -77,6 +79,7 @@ export class AgentImpl implements Agent {
     this.worldId = options.worldId;
     this.position = options.position ?? vec3(0, 1.6, 0);
     this.rotation = options.rotation ?? quatFromVec3(defaultRotation());
+    this._viewpoint = options.viewpoint ?? vec3(0, 0, -1);
     this.bounds = boundingBoxFromCenterSize(this.position, vec3(0.2, 1.8, 0.2));
     this.properties = options.properties ?? {};
 
@@ -145,14 +148,35 @@ export class AgentImpl implements Agent {
     return this.perception.inspect(this.id, entityId);
   }
 
-  selectPerceptionStream(): Promise<{ ok: boolean; stream?: ExperienceStream; error?: string }> {
-    return this.perception.selectPerceptionStream(this.id);
+  selectPerceptionStream(targetAgentId: string): Promise<{ ok: boolean; stream?: ExperienceStream; error?: string; unsubscribe?: () => void }> {
+    return this.perception.selectPerceptionStream(targetAgentId).then((res) => {
+      if (res.ok && res.stream) {
+        const unsub = res.stream.subscribe(() => {});
+        return { ...res, unsubscribe: unsub };
+      }
+      return res;
+    });
+  }
+
+  /** Wire the semantic world to this agent's perception. */
+  setWorld(world: WorldModel): void {
+    this.world = world;
+    this.perception = new SemanticPerception(world, this);
   }
 }
 
 export function createAgent(options: AgentOptions, sharedWorld?: WorldModel, sharedStream?: ExperienceStream): { agent: AgentImpl } {
   const agent = new AgentImpl(options, sharedWorld, sharedStream);
+  // Emit agent-created event if a stream is available
+  sharedStream?.emitActor('agent', agent.id, 'agent-created', undefined, { name: agent.name });
   return { agent };
+}
+
+/**
+ * Default capability flags for new agents.
+ */
+export function defaultCapabilities(): CapabilityFlags {
+  return { canMove: true, canLook: true, canInteract: true, canObserve: true };
 }
 
 /**

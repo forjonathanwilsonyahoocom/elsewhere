@@ -66,7 +66,8 @@ export class SemanticPerception {
   observe(observerId: string): Promise<string[]> {
     const center = observerId ? this.world.getEntity(observerId)?.position : undefined;
     if (!center) {
-      return Promise.resolve([]);
+      // No position registered – return all entity IDs in the world
+      return Promise.resolve([...this.world.entityIds()]);
     }
     const entities = this.world.entitiesNear(center, this.radius);
     const relationships = this.world.relationshipsFor(...entities);
@@ -88,7 +89,7 @@ export class SemanticPerception {
   inspect(observerId: string, entityId: string): Promise<EntityDescription> {
     const entity = this.world.getEntity(entityId);
     if (!entity) {
-      throw new Error(`Entity ${entityId} not found`);
+      return Promise.reject(new Error(`Entity ${entityId} not found`));
     }
     const relationships = this.world.relationshipsFor(entityId);
 
@@ -111,8 +112,8 @@ export class SemanticPerception {
         bounds: {
           min: entity.bounds.min,
           max: entity.bounds.max,
-          center: entity.bounds.min, // placeholder
-          size: entity.bounds.max,   // placeholder
+          center: entity.bounds.center,
+          size: entity.bounds.size,
         },
         properties: entity.properties,
         capabilities: entity.capabilities,
@@ -129,6 +130,23 @@ export class SemanticPerception {
     }
     // Return the world's shared ExperienceStream for read-only access
     return Promise.resolve({ ok: true, stream });
+  }
+
+  /** captureView returns raw visual data from the agent's current viewpoint. */
+  captureView(observerId: string): Promise<{ format: CaptureFormat; data: Record<string, unknown> }> {
+    const entity = this.world.getEntity(observerId);
+    if (!entity) {
+      return Promise.resolve({ format: 'image', data: {} });
+    }
+    // Emit observation event via stream
+    this.world.getStream()?.emitActor(
+      'agent',
+      observerId,
+      'capture_view',
+      undefined,
+      { position: entity.position },
+    );
+    return Promise.resolve({ format: 'image', data: { position: entity.position } });
   }
 
   private summarize(entities: string[], relationships: Relationship[]): string {
