@@ -1,4 +1,4 @@
-import { CaptureFormat, SemanticPerception } from './Perception';
+import { SemanticPerception } from './Perception';
 import { AgentActions } from './Actions';
 import { Vec3 } from '../world/WorldModel';
 import { Agent } from './Agent';
@@ -14,6 +14,7 @@ export type ToolName =
   | 'unknown'
   | 'observe'
   | 'inspect'
+  | 'select_perception_stream'
   | 'capture_view'
   | 'move_to'
   | 'look_at'
@@ -70,7 +71,17 @@ function dispatchTool(
     case 'inspect': {
       const { entityId } = args as { entityId: string };
       return perception
-        .inspect(entityId)
+        .inspect(agent.id, entityId)
+        .then((res) => ({
+          ok: true,
+          tool,
+          result: res,
+        }));
+    }
+
+    case 'select_perception_stream': {
+      return agent
+        .selectPerceptionStream(agent.id)
         .then((res) => ({
           ok: true,
           tool,
@@ -79,14 +90,12 @@ function dispatchTool(
     }
 
     case 'capture_view': {
-      const { format } = args as { format?: CaptureFormat};
-      return perception
-        .captureView(agent.id, format)
-        .then((res) => ({
-          ok: true,
-          tool,
-          result: res,
-        }));
+      // captureView returns raw visual data from the agent's current viewpoint
+      return perception.captureView(agent.id).then((res) => ({
+        ok: true,
+        tool: 'capture_view',
+        result: res,
+      }));
     }
 
     // --- Action tools --------------------------------------------------------

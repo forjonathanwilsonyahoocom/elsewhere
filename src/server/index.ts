@@ -37,7 +37,8 @@ server.post('/agents/:sessionId', async (req, reply) => {
     reply.status(404).send({ error: 'session not found' });
     return;
   }
-let agent: Agent | undefined;
+
+  let agent: Agent | undefined;
   if (session.agentId == "unassigned") {
 
     if (id) {
@@ -47,18 +48,16 @@ let agent: Agent | undefined;
     if (!agent) {
 
       const spec: AgentOptions = {
-        id: id ?? `agent-${name}-${uuidv4()}`,
+        id: id ?? name!,
         worldId: worldId ?? 'default',
         name: name ?? `Agent-${uuidv4().slice(0, 6)}`,
         capabilities: capabilities ?? { canMove: true, canLook: true, canInteract: true, canObserve: true },
-        sessionId: sessionId
         // Other fields are optional and get defaulted by `createAgentRegistry`
       };
       // Register and return
       const registry = session.world.getAgentRegistry();
       agent = registry.register(spec);
-      session.world.registerAgentEntity(agent);
-
+      session.world.registerAgentEntity(agent as any);
     }
     const mutex = new Mutex();
     // Import real AgentActions for proper behavior
@@ -169,7 +168,7 @@ server.get('/sessions/:sessionId/events', async (req, reply) => {
   setTimeout(() => {
     unsub();
     reply.raw.end();
-  }, 5000); // close after 5 s (adjust as needed)
+  }, 5000); // close after 5 s (adjust as needed)
 });
 
 /* ────────────────────────────────────────────────────────

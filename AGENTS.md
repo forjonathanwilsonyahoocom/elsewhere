@@ -459,7 +459,6 @@ Non-goals:
 5. agent A can inspect B and discover agent B position
 6. agent should be able to select another agents perception stream
 
-
 **Success criterion:** A test can instantiate multiple agents, have them independently observe the world, inspect each other and move towards each other
 ### Required integration scenario:
 1. Instantiate two independent agents in the same world.
@@ -470,6 +469,27 @@ Non-goals:
 6. Have Agent A select Agent B's perception stream.
 7. Move Agent A toward Agent B's location.
 8. Verify that both agents independently retain their state and that the semantic world model reflects their resulting positions.
+
+### Perception-stream selection API
+`selectPerceptionStream(agentId)` is a distinct capability from `observe` and
+`inspect` (§Architectural Clarifications). It binds this agent to another
+agent's `ExperienceStream` via `subscribe()`, returning a
+`PerceptionStreamSelection` handle (`{ ok, stream, unsubscribe }`). Selecting a
+stream surfaces the other agent's perceptual events through the existing event
+seam; it does **not** grant access to the other agent's private state, internal
+reasoning, or memory, and it does not mutate the other agent's state.
+
+### Occupancy on registration
+`WorldModel.registerAgentEntity()` registers the agent as a `WorldEntity` of
+type `agent` **and** adds a default occupancy in the world's default entrance
+space. Both responsibilities are coordinated through the `AgentRegistry` —
+`AgentRegistryImpl` creates the agent, and `WorldModel` owns world presence,
+occupancy, and physical state.
+
+### Events involved
+`ExperienceStream.emitActor(actorType, actorId, kind, targetId, payload)` with
+kinds `agent-created`, `agent-registered`, `observe`, `inspect`, `agent-moved`,
+`agent-looked-at`, `agent-interacted`, `agent-selected-perception-stream`.
 
 
 ## Milestone 1B.5: Human and Machine Agent Coexistence
@@ -601,7 +621,9 @@ elsewhere/
 - ❌ Don't build the semantic model *as* the scene graph.
 - ❌ Don't collapse the three perception methods into one.
 - ❌ Don't give the runtime unrestricted scene access.
-- ❌ Don't implement vision, manipulation, or multi-agent now.
+- ❌ Don't implement vision, manipulation, or multi-agent as a parallel
+      system — multi-agent perception (1B.2) goes through the existing
+      `ExperienceStream` / event seam, not a second infrastructure layer.
 
 ---
 

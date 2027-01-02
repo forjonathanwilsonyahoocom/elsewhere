@@ -259,30 +259,31 @@
     }
   },
   "occupancies": {
-    "occupies:garden:garden": {
+    "garden:garden": {
       "kind": "occupies",
       "subject": "garden",
       "object": "garden"
     },
-    "occupies:floating-lantern:garden": {
+    "floating-lantern:garden": {
       "kind": "occupies",
       "subject": "floating-lantern",
       "object": "garden"
     },
-    "occupies:bench:garden": {
+    "bench:garden": {
       "kind": "occupies",
       "subject": "bench",
       "object": "garden"
     },
-    "occupies:statue:garden": {
+    "statue:garden": {
       "kind": "occupies",
       "subject": "statue",
       "object": "garden"
     },
-    "occupies:lantern-light:garden": {
+    "lantern-light:garden": {
       "kind": "occupies",
       "subject": "lantern-light",
       "object": "garden"
     }
-  }
+  },
+  "defaultEntranceId": "garden"
 }

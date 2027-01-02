@@ -83,7 +83,7 @@ export class AgentActions implements Actions {
       const length = Math.sqrt(direction.x ** 2 + direction.y ** 2 + direction.z ** 2) || 1;
 
       this.agent.setViewpoint({ x: direction.x / length, y: direction.y / length, z: direction.z / length });
-      this.agent.setState('inspecting');
+      this.agent.setState('looking');
 
       const changes = [`looking at ${entity.name} (${entityId})`];
       this.stream?.emitActor('agent', this.agent.id, 'agent-looked-at', entityId, { target: entityId, direction });
@@ -116,7 +116,7 @@ export class AgentActions implements Actions {
       z: (this.agent.position.z + entity.position.z) / 2,
     };
     this.agent.setPosition(mid);
-    this.agent.setState('approaching');
+    this.agent.setState('moving');
     const changes = [`approached ${entity.name}, now ${(currentDist / 2).toFixed(2)} units away`];
     this.stream?.emitActor('agent', this.agent.id, 'agent-approached', entityId, { target: entityId, from: this.agent.position, to: mid });
     return { ok: true, applied: true, message: `Approached ${entity.name}.`, changes };
@@ -143,7 +143,7 @@ export class AgentActions implements Actions {
         reason: 'not-interactable',
       };
     }
-    this.agent.setState('acting');
+    this.agent.setState('interacting');
     // §M2 deliverable 5: interact initially records intent and emits an event
     // rather than manipulating objects.
     this.stream?.emitActor('agent', this.agent.id, 'agent-interacted', entityId, {

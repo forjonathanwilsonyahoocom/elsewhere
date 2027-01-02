@@ -1,11 +1,3 @@
-/**
- * Relationship types between entities.
- *
- * These give the semantic world model its meaning. They are distinct from the
- * Three.js scene graph: a relationship is a *statement about meaning* (e.g.
- * "the lantern is visible from the garden"), not a rendered connection.
- */
-
 export type Relationship =
   | { kind: 'contains'; subject: string; object: string }
   | { kind: 'adjacentTo'; subject: string; object: string }

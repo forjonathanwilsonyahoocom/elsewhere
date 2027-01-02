@@ -1,16 +1,16 @@
 import { describe, it, expect } from 'vitest';
-import { WorldModel } from '../src/world/WorldModel';
-import { vec3, defaultRotation, boundingBoxFromCenterSize } from '../src/world/WorldModel';
+import { WorldModelImpl } from '../src/world/WorldModel';
+import { vec3, defaultRotation, boundingBoxFromCenterSize, quatFromVec3 } from '../src/world/WorldModel';
 
 describe('Occupancy', () => {
   it('adds and queries occupancy', () => {
-    const world = new WorldModel();
+    const world = new WorldModelImpl('w');
     world.registerEntity({
       id: 'a',
       name: 'Alpha',
       type: 'artifact',
       position: vec3(0,0,0),
-      rotation: defaultRotation(),
+      rotation: quatFromVec3(defaultRotation()),
       bounds: boundingBoxFromCenterSize(vec3(0,0,0), vec3(1,1,1)),
       properties: {},
       capabilities: [],
@@ -27,8 +27,8 @@ describe('Occupancy', () => {
   });
 
   it('removes occupancy when entity removed', () => {
-    const world = new WorldModel();
-    world.registerEntity({ id: 'b', name: 'B', type: 'artifact', position: vec3(0,0,0), rotation: defaultRotation(), bounds: boundingBoxFromCenterSize(vec3(0,0,0), vec3(1,1,1)), properties: {}, capabilities: [] });
+    const world = new WorldModelImpl('w');
+    world.registerEntity({ id: 'b', name: 'B', type: 'artifact', position: vec3(0,0,0), rotation: quatFromVec3(defaultRotation()), bounds: boundingBoxFromCenterSize(vec3(0,0,0), vec3(1,1,1)), properties: {}, capabilities: [] });
     world.addOccupancy({ kind: 'occupies', subject: 'b', object: 'space2' });
 
     world.removeEntity('b');
@@ -37,8 +37,8 @@ describe('Occupancy', () => {
   });
 
   it('persists across clear/bootstrapping', () => {
-    const world = new WorldModel();
-    world.registerEntity({ id: 'c', name: 'C', type: 'artifact', position: vec3(0,0,0), rotation: defaultRotation(), bounds: boundingBoxFromCenterSize(vec3(0,0,0), vec3(1,1,1)), properties: {}, capabilities: [] });
+    const world = new WorldModelImpl('w');
+    world.registerEntity({ id: 'c', name: 'C', type: 'artifact', position: vec3(0,0,0), rotation: quatFromVec3(defaultRotation()), bounds: boundingBoxFromCenterSize(vec3(0,0,0), vec3(1,1,1)), properties: {}, capabilities: [] });
     world.addOccupancy({ kind: 'occupies', subject: 'c', object: 'space3' });
 
     world.clear();

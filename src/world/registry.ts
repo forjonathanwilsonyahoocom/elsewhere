@@ -1,10 +1,17 @@
 import * as THREE from 'three';
 import {
-  BoundingBox,
   Quat,
   Vec3,
-  boundingBoxFromMinMax,
 } from './WorldModel';
+import { boundingBoxFromCenterSize } from './Vec';
+
+// Re-export BoundingBox type for backward compatibility
+export type BoundingBox = ReturnType<typeof boundingBoxFromCenterSize>;
+
+// Helper to create bounding box from min/max (for backward compat)
+export function boundingBoxFromMinMax(min: Vec3, max: Vec3): BoundingBox {
+  return { min, max, center: { x: (min.x + max.x) / 2, y: (min.y + max.y) / 2, z: (min.z + max.z) / 2 }, size: { x: max.x - min.x, y: max.y - min.y, z: max.z - min.z } };
+}
 
 /**
  * The registration bridge keeps the semantic world model's spatial

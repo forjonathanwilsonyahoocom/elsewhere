@@ -35,7 +35,8 @@ describe('Concurrent sessions', async () => {
       payload: { tool: 'observe', args: {} },
     });
     const body = JSON.parse(res.payload);
-    return body.result.semanticSummary;
+    // observe returns a string array of entity IDs in result
+    return body.result;
   }
 
   it('fires concurrent tool calls on same agent via different sessions', async () => {
